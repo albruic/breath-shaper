@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Breath Shaper</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%23d0662b%22/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f4f2ee; --card: #ffffff; --ink: #1f2328; --muted: #8a8f98; --line: #e3e0da;
+    --accent: #d0662b; --curve: #3b82f6; --fixed: #f59e0b; --breath: #22a35a; --bad: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.35 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: #24272c; color: #fff; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: .3px; }
+  header .ver { color: #9aa0a6; font-size: 12px; }
+  header .sp { flex: 1; }
+  header select, header button { font: inherit; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 18px 18px; max-width: 1100px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: #555; }
+  .wide { grid-column: 1 / -1; }
+  .ports { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; }
+  select, input[type=number] { font: inherit; padding: 4px 6px; border: 1px solid #cfcac2; border-radius: 6px; background: #fff; }
+  .ports select { width: 100%; }
+  button { font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid #cfcac2; background: #fff; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:hover { filter: brightness(.96); }
+  .status { margin-top: 8px; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+  .led { width: 10px; height: 10px; border-radius: 50%; background: #bbb; flex: none; }
+  .led.on { background: var(--breath); box-shadow: 0 0 6px var(--breath); }
+  .led.err { background: var(--bad); }
+  .help { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .row { display: grid; grid-template-columns: 170px 1fr 46px 50px; align-items: center; gap: 8px; min-height: 30px; }
+  .row label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
+  .row.off label { color: #b4b8bf; }
+  .row .val { text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .dots { display: flex; gap: 4px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.slot { visibility: hidden; }
+  .dot.curve { background: var(--curve); } .dot.fixed { background: var(--fixed); } .dot.breath { background: var(--breath); }
+  .checks label { display: block; margin: 4px 0; cursor: help; }
+  .modes label { display: grid; grid-template-columns: 1fr 50px; align-items: center; margin: 3px 0; cursor: pointer; }
+  .modes label span.t { display: inline-flex; gap: 6px; align-items: center; }
+  .ccs { display: flex; gap: 16px; margin-bottom: 6px; }
+  .ccs label { cursor: help; }
+  .ccs input { width: 60px; margin-left: 6px; }
+  .mon { display: grid; grid-template-columns: 1fr 170px; gap: 16px; align-items: center; }
+  .bar { height: 14px; background: #ece9e3; border-radius: 7px; overflow: hidden; margin: 4px 0 10px; }
+  .bar div { height: 100%; width: 0; background: var(--accent); transition: width 30ms linear; }
+  .bar.in div { background: #9aa0a6; }
+  .barlab { display: flex; justify-content: space-between; font-size: 12px; color: #555; }
+  .vel { font-size: 13px; color: #333; }
+  .vel b { font-variant-numeric: tabular-nums; }
+  canvas { background: #fbfaf8; border: 1px solid var(--line); border-radius: 6px; }
+  .legend { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; gap: 10px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .link { background: none; border: none; color: var(--accent); padding: 0; text-decoration: underline; font-size: 12px; }
+  #offline { display: none; position: fixed; inset: 0; background: rgba(36,39,44,.85); color: #fff;
+             align-items: center; justify-content: center; text-align: center; font-size: 16px; padding: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Breath Shaper</h1><span class="ver" id="ver"></span>
+  <span class="sp"></span>
+  <select id="lang" aria-label="Language">
+    <option value="en">English</option><option value="fr">Français</option><option value="es">Español</option>
+  </select>
+  <button id="quit" data-t="quit"></button>
+</header>
+
+<main>
+  <section class="card wide">
+    <h2 data-t="ports"></h2>
+    <div class="ports">
+      <span data-t="input"></span><select id="inPort"></select><button id="refresh" data-t="refresh"></button>
+      <span data-t="output"></span><select id="outPort"></select><button id="start" class="primary" data-t="start"></button>
+    </div>
+    <div class="status"><span class="led" id="led"></span><span id="status"></span>
+      <span class="sp" style="flex:1"></span><button id="stop" data-t="stop"></button></div>
+    <div class="help" id="portHelp"></div>
+  </section>
+
+  <section class="card">
+    <h2 data-t="breath"></h2>
+    <div class="ccs">
+      <label data-tip="tip_ccin"><span data-t="ccin"></span><input type="number" min="0" max="127" id="breath_cc_in"></label>
+      <label data-tip="tip_ccout"><span data-t="ccout"></span><input type="number" min="0" max="127" id="breath_cc_out"></label>
+    </div>
+    <div id="breathRows"></div>
+    <div class="checks">
+      <label data-tip="tip_cc11"><input type="checkbox" id="copy_cc11"> <span data-t="cc11"></span></label>
+      <label data-tip="tip_cc7"><input type="checkbox" id="copy_cc7"> <span data-t="cc7"></span></label>
+      <label data-tip="tip_at"><input type="checkbox" id="copy_aftertouch"> <span data-t="at"></span></label>
+    </div>
+    <button class="link" id="neutral" data-t="neutral"></button>
+  </section>
+
+  <section class="card">
+    <h2 data-t="velocity"></h2>
+    <div class="modes" id="modes"></div>
+    <div id="velRows" style="margin-top:6px"></div>
+    <div class="help" data-t="dotsHelp"></div>
+  </section>
+
+  <section class="card wide">
+    <h2 data-t="monitor"></h2>
+    <div class="mon">
+      <div>
+        <div class="barlab"><span data-t="bin"></span><span id="vin">0</span></div>
+        <div class="bar in"><div id="bin"></div></div>
+        <div class="barlab"><span data-t="bout"></span><span id="vout">0</span></div>
+        <div class="bar"><div id="bout"></div></div>
+        <div class="vel"><span data-t="lastvel"></span> <b id="velIn">–</b> → <b id="velOut">–</b></div>
+      </div>
+      <div>
+        <canvas id="curveCanvas" width="170" height="170"></canvas>
+        <div class="legend"><span><i style="background:var(--accent)"></i><span data-t="lgBreath"></span></span>
+          <span><i id="lgVelColor"></i><span data-t="lgVel"></span></span></div>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="offline"><div data-t="offline"></div></div>
+
+<script>
+"use strict";
+const T = {
+  en: {
+    quit: "Quit", ports: "MIDI ports", input: "Input (your controller)", output: "Output (virtual port)",
+    refresh: "Refresh", start: "Start", restart: "Restart", stop: "Stop", stopped: "Stopped",
+    help_windows: "Output: on Windows 11 choose “Default App Loopback (A)” and enable “Default App Loopback (B)” in your DAW. On Windows 10 use a loopMIDI port. In the DAW, disable your controller itself so that notes do not arrive twice.",
+    help_linux: "Output: “Breath Shaper (virtual output)” creates a port that your DAW can use (it appears as “Breath Shaper Out”). In the DAW, disable your controller itself so that notes do not arrive twice.",
+    help_other: "Choose your controller as input and a virtual port as output; in the DAW, use the other side of that port.",
+    breath: "Breath", ccin: "Breath CC in", ccout: "Breath CC out",
+    in_min: "Input min", in_max: "Input max", curve: "Curve (<1 soft, >1 hard)", out_min: "Output min", out_max: "Output max", smoothing_ms: "Smoothing (ms)",
+    cc11: "Also send as CC11 (Expression)", cc7: "Also send as CC7 (Volume)", at: "Also send as Channel Aftertouch",
+    neutral: "Reset breath to neutral (unchanged signal)",
+    velocity: "Velocity", m_curve: "Controller velocity, reshaped", m_fixed: "Fixed velocity", m_breath: "Velocity from breath",
+    vel_fixed: "Fixed value", vel_min: "Velocity min (base)", vel_max: "Velocity max", vel_curve: "Velocity curve",
+    dotsHelp: "Coloured dots show which velocity modes use a setting. Grey settings are not used by the selected mode.",
+    monitor: "Monitor", bin: "Breath in", bout: "Breath out", lastvel: "Last note velocity (in → out):",
+    lgBreath: "breath", lgVel: "velocity",
+    offline: "Breath Shaper is not running any more. Start it again, then reload this window.",
+    tip_ccin: "Controller number on which your instrument sends breath. Odisei Travel Clarinet: 2.",
+    tip_ccout: "Controller number sent to the DAW. Keep 2 (Breath) unless an instrument needs another one.",
+    tip_in_min: "Breath below this value counts as silence. Raise it to ignore a small leak or noise. Also used by “Velocity from breath”.",
+    tip_in_max: "Breath that reaches full output. Lower it if you never reach the top without forcing. Also used by “Velocity from breath”.",
+    tip_curve: "1 = unchanged. Below 1: soft breath already gives more. Above 1: you must blow harder.",
+    tip_out_min: "Lowest value sent. Keep 0 so that the sound can close completely.",
+    tip_out_max: "Highest value sent. Lower it to limit the maximum level or brightness.",
+    tip_smoothing_ms: "Smooths quick breath changes (0 = off). Does not delay velocity.",
+    tip_cc11: "For instruments that react to Expression (CC11) instead of Breath.",
+    tip_cc7: "Moves the track volume with your breath. Usually best left off.",
+    tip_at: "For presets that use aftertouch as expression.",
+    tip_m_curve: "Keeps the velocity of your instrument (the accent) and reshapes it with min, max and curve.",
+    tip_m_fixed: "Every note gets the same velocity.",
+    tip_m_breath: "Velocity is the breath value at the moment the note starts, mapped between min and max.",
+    tip_vel_fixed: "Velocity of every note in “Fixed velocity” mode.",
+    tip_vel_min: "No note will be softer than this. Raise it if soft attacks are too weak or silent.",
+    tip_vel_max: "No note will be louder than this.",
+    tip_vel_curve: "1 = linear. Below 1: moderate playing already gives strong velocities. Above 1: only strong playing does.",
+  },
+  fr: {
+    quit: "Quitter", ports: "Ports MIDI", input: "Entrée (votre instrument)", output: "Sortie (port virtuel)",
+    refresh: "Actualiser", start: "Démarrer", restart: "Redémarrer", stop: "Arrêter", stopped: "Arrêté",
+    help_windows: "Sortie : sous Windows 11, choisissez « Default App Loopback (A) » et activez « Default App Loopback (B) » dans votre DAW. Sous Windows 10, utilisez un port loopMIDI. Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
+    help_linux: "Sortie : « Breath Shaper (virtual output) » crée un port utilisable par votre DAW (il apparaît sous le nom « Breath Shaper Out »). Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
+    help_other: "Choisissez votre instrument en entrée et un port virtuel en sortie ; dans le DAW, utilisez l’autre côté de ce port.",
+    breath: "Souffle", ccin: "CC souffle en entrée", ccout: "CC souffle en sortie",
+    in_min: "Entrée min", in_max: "Entrée max", curve: "Courbe (<1 doux, >1 dur)", out_min: "Sortie min", out_max: "Sortie max", smoothing_ms: "Lissage (ms)",
+    cc11: "Envoyer aussi en CC11 (Expression)", cc7: "Envoyer aussi en CC7 (Volume)", at: "Envoyer aussi en aftertouch de canal",
+    neutral: "Remettre le souffle au neutre (signal inchangé)",
+    velocity: "Vélocité", m_curve: "Vélocité de l’instrument, remodelée", m_fixed: "Vélocité fixe", m_breath: "Vélocité tirée du souffle",
+    vel_fixed: "Valeur fixe", vel_min: "Vélocité min (base)", vel_max: "Vélocité max", vel_curve: "Courbe de vélocité",
+    dotsHelp: "Les points de couleur indiquent quels modes de vélocité utilisent un réglage. Les réglages en gris ne servent pas dans le mode choisi.",
+    monitor: "Contrôle", bin: "Souffle reçu", bout: "Souffle envoyé", lastvel: "Vélocité de la dernière note (reçue → envoyée) :",
+    lgBreath: "souffle", lgVel: "vélocité",
+    offline: "Breath Shaper ne tourne plus. Relancez-le, puis rechargez cette fenêtre.",
+    tip_ccin: "Numéro de contrôleur sur lequel votre instrument envoie le souffle. Odisei Travel Clarinet : 2.",
+    tip_ccout: "Numéro de contrôleur envoyé au DAW. Gardez 2 (Breath), sauf si un instrument en attend un autre.",
+    tip_in_min: "Un souffle sous cette valeur compte comme du silence. Montez-la pour ignorer une petite fuite ou du bruit. Sert aussi à « Vélocité tirée du souffle ».",
+    tip_in_max: "Souffle qui donne la sortie maximale. Baissez-le si vous n’atteignez jamais le haut sans forcer. Sert aussi à « Vélocité tirée du souffle ».",
+    tip_curve: "1 = inchangé. Sous 1 : un souffle doux donne déjà plus. Au-dessus de 1 : il faut souffler plus fort.",
+    tip_out_min: "Plus petite valeur envoyée. Gardez 0 pour que le son puisse se fermer complètement.",
+    tip_out_max: "Plus grande valeur envoyée. Baissez-la pour limiter le niveau ou la brillance maximum.",
+    tip_smoothing_ms: "Adoucit les variations rapides du souffle (0 = désactivé). Ne retarde pas la vélocité.",
+    tip_cc11: "Pour les instruments qui réagissent à l’Expression (CC11) plutôt qu’au souffle.",
+    tip_cc7: "Fait varier le volume de la piste avec le souffle. Mieux vaut en général le laisser décoché.",
+    tip_at: "Pour les presets qui utilisent l’aftertouch comme expression.",
+    tip_m_curve: "Garde la vélocité de votre instrument (l’accent) et la remodèle avec min, max et courbe.",
+    tip_m_fixed: "Toutes les notes ont la même vélocité.",
+    tip_m_breath: "La vélocité est la valeur du souffle au moment où la note démarre, ramenée entre min et max.",
+    tip_vel_fixed: "Vélocité de toutes les notes en mode « Vélocité fixe ».",
+    tip_vel_min: "Aucune note ne sera plus douce. Montez-la si les attaques douces sont trop faibles ou muettes.",
+    tip_vel_max: "Aucune note ne sera plus forte.",
+    tip_vel_curve: "1 = linéaire. Sous 1 : un jeu modéré donne déjà des vélocités fortes. Au-dessus de 1 : seul un jeu fort y parvient.",
+  },
+  es: {
+    quit: "Salir", ports: "Puertos MIDI", input: "Entrada (tu instrumento)", output: "Salida (puerto virtual)",
+    refresh: "Actualizar", start: "Iniciar", restart: "Reiniciar", stop: "Detener", stopped: "Detenido",
+    help_windows: "Salida: en Windows 11 elige «Default App Loopback (A)» y activa «Default App Loopback (B)» en tu DAW. En Windows 10 usa un puerto de loopMIDI. En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
+    help_linux: "Salida: «Breath Shaper (virtual output)» crea un puerto que tu DAW puede usar (aparece como «Breath Shaper Out»). En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
+    help_other: "Elige tu instrumento como entrada y un puerto virtual como salida; en el DAW, usa el otro lado de ese puerto.",
+    breath: "Soplo", ccin: "CC de soplo de entrada", ccout: "CC de soplo de salida",
+    in_min: "Entrada mín.", in_max: "Entrada máx.", curve: "Curva (<1 suave, >1 dura)", out_min: "Salida mín.", out_max: "Salida máx.", smoothing_ms: "Suavizado (ms)",
+    cc11: "Enviar también como CC11 (Expresión)", cc7: "Enviar también como CC7 (Volumen)", at: "Enviar también como aftertouch de canal",
+    neutral: "Volver el soplo a neutro (señal sin cambios)",
+    velocity: "Velocidad", m_curve: "Velocidad del instrumento, remodelada", m_fixed: "Velocidad fija", m_breath: "Velocidad a partir del soplo",
+    vel_fixed: "Valor fijo", vel_min: "Velocidad mín. (base)", vel_max: "Velocidad máx.", vel_curve: "Curva de velocidad",
+    dotsHelp: "Los puntos de color indican qué modos de velocidad usan un ajuste. Los ajustes en gris no se usan en el modo elegido.",
+    monitor: "Monitor", bin: "Soplo recibido", bout: "Soplo enviado", lastvel: "Velocidad de la última nota (recibida → enviada):",
+    lgBreath: "soplo", lgVel: "velocidad",
+    offline: "Breath Shaper ya no está en marcha. Vuelve a iniciarlo y recarga esta ventana.",
+    tip_ccin: "Número de controlador en el que tu instrumento envía el soplo. Odisei Travel Clarinet: 2.",
+    tip_ccout: "Número de controlador enviado al DAW. Deja 2 (Breath) salvo que un instrumento necesite otro.",
+    tip_in_min: "Un soplo por debajo de este valor cuenta como silencio. Súbelo para ignorar una pequeña fuga o ruido. También lo usa «Velocidad a partir del soplo».",
+    tip_in_max: "Soplo que da la salida máxima. Bájalo si nunca llegas arriba sin forzar. También lo usa «Velocidad a partir del soplo».",
+    tip_curve: "1 = sin cambios. Por debajo de 1: un soplo suave ya da más. Por encima de 1: hay que soplar más fuerte.",
+    tip_out_min: "Valor mínimo enviado. Deja 0 para que el sonido pueda cerrarse por completo.",
+    tip_out_max: "Valor máximo enviado. Bájalo para limitar el nivel o el brillo máximo.",
+    tip_smoothing_ms: "Suaviza los cambios rápidos del soplo (0 = desactivado). No retrasa la velocidad.",
+    tip_cc11: "Para instrumentos que reaccionan a la Expresión (CC11) en lugar del soplo.",
+    tip_cc7: "Mueve el volumen de la pista con el soplo. Normalmente es mejor dejarlo desactivado.",
+    tip_at: "Para presets que usan el aftertouch como expresión.",
+    tip_m_curve: "Conserva la velocidad de tu instrumento (el acento) y la remodela con mín., máx. y curva.",
+    tip_m_fixed: "Todas las notas tienen la misma velocidad.",
+    tip_m_breath: "La velocidad es el valor del soplo en el momento en que empieza la nota, llevado entre mín. y máx.",
+    tip_vel_fixed: "Velocidad de todas las notas en el modo «Velocidad fija».",
+    tip_vel_min: "Ninguna nota será más suave. Súbela si los ataques suaves son demasiado débiles o mudos.",
+    tip_vel_max: "Ninguna nota será más fuerte.",
+    tip_vel_curve: "1 = lineal. Por debajo de 1: tocar moderado ya da velocidades fuertes. Por encima de 1: solo tocando fuerte.",
+  },
+};
+const MODES = ["curve", "fixed", "breath"];
+const COLORS = { curve: "#3b82f6", fixed: "#f59e0b", breath: "#22a35a" };
+// key, min, max, step, velocity modes that use it
+const BREATH_ROWS = [
+  ["in_min", 0, 127, 1, ["breath"]], ["in_max", 0, 127, 1, ["breath"]], ["curve", 0.2, 4, 0.05, []],
+  ["out_min", 0, 127, 1, []], ["out_max", 0, 127, 1, []], ["smoothing_ms", 0, 200, 1, []],
+];
+const VEL_ROWS = [
+  ["vel_fixed", 1, 127, 1, ["fixed"]], ["vel_min", 1, 127, 1, ["curve", "breath"]],
+  ["vel_max", 1, 127, 1, ["curve", "breath"]], ["vel_curve", 0.2, 4, 0.05, ["curve", "breath"]],
+];
+const NEUTRAL = { in_min: 0, in_max: 127, curve: 1, out_min: 0, out_max: 127, smoothing_ms: 0 };
+
+let S = {}, OS = "", lang = "en", running = false, statusText = "";
+const $ = id => document.getElementById(id);
+const t = k => (T[lang] && T[lang][k]) || T.en[k] || k;
+
+async function api(path, body) {
+  const opt = body === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json", "X-Breath-Shaper": "1" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+function dots(modes) {
+  return '<span class="dots">' + MODES.map(m =>
+    `<span class="dot ${modes.includes(m) ? m : "slot"}"></span>`).join("") + "</span>";
+}
+
+function buildRows(container, rows) {
+  container.innerHTML = rows.map(([k, lo, hi, st, modes]) => `
+    <div class="row" id="row_${k}" data-modes="${modes.join(" ")}">
+      <label for="${k}" data-tip="tip_${k}"><span data-t="${k}"></span></label>
+      <input type="range" id="${k}" min="${lo}" max="${hi}" step="${st}">
+      <span class="val" id="v_${k}"></span>${dots(modes)}
+    </div>`).join("");
+}
+
+function fmt(k, v) { return (k === "curve" || k === "vel_curve") ? Number(v).toFixed(2) : String(Math.round(v)); }
+
+let pending = {}, timer = null;
+function queue(k, v) {
+  pending[k] = v; S[k] = v;
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const p = pending; pending = {};
+    try { S = Object.assign(S, await api("/api/settings", p)); } catch (e) { console.error(e); }
+  }, 80);
+  drawCurve(); updateModes();
+}
+
+function bindRows(rows) {
+  for (const [k] of rows) {
+    const el = $(k);
+    el.addEventListener("input", () => { $("v_" + k).textContent = fmt(k, el.value); queue(k, Number(el.value)); });
+  }
+}
+
+function applyTexts() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  document.querySelectorAll("[data-tip]").forEach(e => e.title = t(e.dataset.tip));
+  $("portHelp").textContent = t(OS === "windows" ? "help_windows" : OS === "linux" ? "help_linux" : "help_other");
+  $("modes").innerHTML = MODES.map(m => `
+    <label title="${t("tip_m_" + m)}"><span class="t"><input type="radio" name="vm" value="${m}"> ${t("m_" + m)}</span>${dots([m])}</label>`).join("");
+  document.querySelectorAll("input[name=vm]").forEach(r => {
+    r.checked = r.value === S.vel_mode;
+    r.addEventListener("change", () => queue("vel_mode", r.value));
+  });
+  renderStatus();
+}
+
+function updateModes() {
+  const mode = S.vel_mode;
+  document.querySelectorAll("#velRows .row").forEach(r =>
+    r.classList.toggle("off", !r.dataset.modes.split(" ").includes(mode)));
+  $("lgVelColor").style.background = COLORS[mode];
+}
+
+function fill() {
+  for (const [k] of BREATH_ROWS.concat(VEL_ROWS)) { $(k).value = S[k]; $("v_" + k).textContent = fmt(k, S[k]); }
+  for (const k of ["breath_cc_in", "breath_cc_out"]) $(k).value = S[k];
+  for (const k of ["copy_cc11", "copy_cc7", "copy_aftertouch"]) $(k).checked = !!S[k];
+  document.querySelectorAll("input[name=vm]").forEach(r => r.checked = r.value === S.vel_mode);
+  updateModes(); drawCurve();
+}
+
+function setOptions(sel, list, current) {
+  sel.innerHTML = "";
+  for (const n of list) { const o = document.createElement("option"); o.value = o.textContent = n; sel.appendChild(o); }
+  if (current && !list.includes(current)) {
+    const o = document.createElement("option"); o.value = current; o.textContent = current + " (?)"; sel.appendChild(o);
+  }
+  sel.value = current || (list[0] || "");
+}
+
+function renderStatus() {
+  const isErr = !running && statusText && statusText !== "Stopped";
+  $("led").className = "led" + (running ? " on" : isErr ? " err" : "");
+  $("status").textContent = running ? statusText : (statusText === "Stopped" || !statusText ? t("stopped") : statusText);
+  $("start").textContent = running ? t("restart") : t("start");
+}
+
+function applyState(st) {
+  S = st.settings; OS = st.os; running = st.running; statusText = st.status;
+  $("ver").textContent = "v" + st.version;
+  setOptions($("inPort"), st.inputs, S.in_port);
+  setOptions($("outPort"), st.outputs, S.out_port);
+  if (st.portError) statusText = st.portError;
+  fill(); renderStatus();
+}
+
+function shape(raw, inMin, inMax, curve, outMin, outMax) {
+  let x = inMax <= inMin ? (raw >= inMax ? 1 : 0) : (Math.min(Math.max(raw, inMin), inMax) - inMin) / (inMax - inMin);
+  return outMin + (outMax - outMin) * Math.pow(x, Math.max(0.05, curve));
+}
+
+let lastIn = 0;
+function drawCurve() {
+  const c = $("curveCanvas"), g = c.getContext("2d"), W = c.width, H = c.height, P = 8;
+  const X = v => P + v / 127 * (W - 2 * P), Y = v => H - P - v / 127 * (H - 2 * P);
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = "#e6e2dc"; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const v = i * 127 / 4; g.beginPath(); g.moveTo(X(v), Y(0)); g.lineTo(X(v), Y(127)); g.moveTo(X(0), Y(v)); g.lineTo(X(127), Y(v)); g.stroke(); }
+  const line = (f, color, w) => { g.strokeStyle = color; g.lineWidth = w; g.beginPath();
+    for (let x = 0; x <= 127; x++) { const y = f(x); x ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); } g.stroke(); };
+  const m = S.vel_mode;
+  line(x => m === "fixed" ? S.vel_fixed : m === "breath" ? shape(x, S.in_min, S.in_max, S.vel_curve, S.vel_min, S.vel_max)
+                                         : shape(Math.max(1, x), 1, 127, S.vel_curve, S.vel_min, S.vel_max), COLORS[m], 1.5);
+  line(x => shape(x, S.in_min, S.in_max, S.curve, S.out_min, S.out_max), "#d0662b", 2.5);
+  const y = shape(lastIn, S.in_min, S.in_max, S.curve, S.out_min, S.out_max);
+  g.fillStyle = "#24272c"; g.beginPath(); g.arc(X(lastIn), Y(y), 4, 0, 7); g.fill();
+}
+
+function monitor() {
+  const es = new EventSource("/api/monitor");
+  es.onmessage = ev => {
+    $("offline").style.display = "none";
+    const m = JSON.parse(ev.data);
+    $("bin").style.width = (m.in / 1.27) + "%"; $("vin").textContent = m.in;
+    $("bout").style.width = (m.out / 1.27) + "%"; $("vout").textContent = m.out;
+    if (m.notes) { $("velIn").textContent = m.vel_in; $("velOut").textContent = m.vel_out; }
+    if (m.in !== lastIn) { lastIn = m.in; drawCurve(); }
+  };
+  es.onerror = () => { $("offline").style.display = "flex"; };
+}
+
+async function init() {
+  buildRows($("breathRows"), BREATH_ROWS);
+  buildRows($("velRows"), VEL_ROWS);
+  bindRows(BREATH_ROWS); bindRows(VEL_ROWS);
+  for (const k of ["breath_cc_in", "breath_cc_out"])
+    $(k).addEventListener("change", () => queue(k, Math.max(0, Math.min(127, Number($(k).value) || 0))));
+  for (const k of ["copy_cc11", "copy_cc7", "copy_aftertouch"])
+    $(k).addEventListener("change", () => queue(k, $(k).checked));
+  $("neutral").onclick = () => { for (const k in NEUTRAL) queue(k, NEUTRAL[k]); fill(); };
+  $("refresh").onclick = async () => applyState(await api("/api/state"));
+  $("start").onclick = async () => applyState(await api("/api/start", { in: $("inPort").value, out: $("outPort").value }));
+  $("stop").onclick = async () => applyState(await api("/api/stop", {}));
+  $("quit").onclick = async () => { try { await api("/api/quit", {}); } catch (e) {} window.close();
+    $("offline").style.display = "flex"; };
+  $("lang").onchange = () => { lang = $("lang").value; queue("lang", lang); applyTexts(); };
+
+  const st = await api("/api/state");
+  const nav = (navigator.language || "en").slice(0, 2);
+  lang = st.settings.lang || (T[nav] ? nav : "en");
+  $("lang").value = lang;
+  applyState(st);
+  applyTexts();
+  monitor();
+}
+init().catch(e => { $("offline").style.display = "flex"; console.error(e); });
+</script>
+</body>
+</html>

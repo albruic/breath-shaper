@@ -1,0 +1,85 @@
+desc:Breath Shaper - breath and velocity shaping for wind controllers
+//tags: MIDI processing wind controller breath
+// Same processing as the Breath Shaper app, inside REAPER: no extra program, no virtual port.
+// Install: REAPER > Options > Show REAPER resource path, copy this file into the "Effects" folder,
+// then add "JS: Breath Shaper" as the FIRST effect of the instrument track (or as input FX).
+
+slider1:2<0,127,1>Breath CC in
+slider2:2<0,127,1>Breath CC out
+slider3:0<0,127,1>Input min
+slider4:127<0,127,1>Input max
+slider5:1<0.2,4,0.01>Curve (<1 soft, >1 hard)
+slider6:0<0,127,1>Output min
+slider7:127<0,127,1>Output max
+slider8:0<0,200,1>Smoothing (ms)
+slider9:0<0,1,1{Off,On}>Also send CC11 (Expression)
+slider10:0<0,1,1{Off,On}>Also send CC7 (Volume)
+slider11:0<0,1,1{Off,On}>Also send Channel Aftertouch
+slider12:0<0,2,1{Controller velocity reshaped,Fixed velocity,Velocity from breath}>Velocity mode
+slider13:100<1,127,1>Fixed value
+slider14:1<1,127,1>Velocity min (base)
+slider15:127<1,127,1>Velocity max
+slider16:1<0.2,4,0.01>Velocity curve
+
+in_pin:none
+out_pin:none
+
+@init
+raw = 0; cur = 0; ch = 0; have = 0; resend = 0;
+last_cc = -1; last11 = -1; last7 = -1; lastat = -1;
+
+function shape(r, imin, imax, c, omin, omax) local(x)
+(
+  imax <= imin ? (x = r >= imax ? 1 : 0) : (x = (min(max(r, imin), imax) - imin) / (imax - imin));
+  omin + (omax - omin) * (x ^ max(0.05, c));
+);
+
+function target()
+(
+  shape(raw, slider3, slider4, slider5, slider6, slider7);
+);
+
+function sendbreath(offset) local(v)
+(
+  v = min(max(floor(cur + 0.5), 0), 127);
+  v != last_cc ? ( midisend(offset, 0xB0 | ch, slider2, v); last_cc = v; );
+  slider9 && v != last11 ? ( midisend(offset, 0xB0 | ch, 11, v); last11 = v; );
+  slider10 && v != last7 ? ( midisend(offset, 0xB0 | ch, 7, v); last7 = v; );
+  slider11 && v != lastat ? ( midisend(offset, 0xD0 | ch, v, 0); lastat = v; );
+);
+
+@slider
+last_cc = -1; last11 = -1; last7 = -1; lastat = -1;
+resend = 1;
+
+@block
+while (midirecv(offset, m1, m2, m3)) (
+  st = m1 & 0xF0;
+  st == 0xB0 && m2 == slider1 ? (
+    raw = m3; ch = m1 & 0x0F; have = 1;
+    slider8 <= 0 ? ( cur = target(); sendbreath(offset); );
+  ) : st == 0x90 && m3 > 0 ? (
+    slider12 == 1 ? (
+      vel = slider13;
+    ) : slider12 == 2 ? (
+      vel = shape(raw, slider3, slider4, slider16, slider14, slider15);
+    ) : (
+      vel = shape(m3, 1, 127, slider16, slider14, slider15);
+    );
+    midisend(offset, m1, m2, min(max(floor(vel + 0.5), 1), 127));
+  ) : (
+    midisend(offset, m1, m2, m3);
+  );
+);
+
+slider8 > 0 && have ? (
+  tgt = target();
+  a = 1 - exp(-(samplesblock / srate) * 1000 / slider8);
+  cur += (tgt - cur) * a;
+  abs(tgt - cur) < 0.05 ? cur = tgt;
+  sendbreath(0);
+) : resend && have ? (
+  cur = target();
+  sendbreath(0);
+);
+resend = 0;
