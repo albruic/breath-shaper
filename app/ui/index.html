@@ -135,6 +135,7 @@ const T = {
     refresh: "Refresh", start: "Start", restart: "Restart", stop: "Stop", stopped: "Stopped",
     help_windows: "Output: on Windows 11 choose “Default App Loopback (A)” and enable “Default App Loopback (B)” in your DAW. On Windows 10 use a loopMIDI port. In the DAW, disable your controller itself so that notes do not arrive twice.",
     help_linux: "Output: “Breath Shaper (virtual output)” creates a port that your DAW can use (it appears as “Breath Shaper Out”). In the DAW, disable your controller itself so that notes do not arrive twice.",
+    help_mac: "Output: “Breath Shaper (virtual output)” creates a port that your DAW can use (it appears as “Breath Shaper Out”). In the DAW, disable your controller itself so that notes do not arrive twice.",
     help_other: "Choose your controller as input and a virtual port as output; in the DAW, use the other side of that port.",
     breath: "Breath", ccin: "Breath CC in", ccout: "Breath CC out",
     in_min: "Input min", in_max: "Input max", curve: "Curve (<1 soft, >1 hard)", out_min: "Output min", out_max: "Output max", smoothing_ms: "Smoothing (ms)",
@@ -170,6 +171,7 @@ const T = {
     refresh: "Actualiser", start: "Démarrer", restart: "Redémarrer", stop: "Arrêter", stopped: "Arrêté",
     help_windows: "Sortie : sous Windows 11, choisissez « Default App Loopback (A) » et activez « Default App Loopback (B) » dans votre DAW. Sous Windows 10, utilisez un port loopMIDI. Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
     help_linux: "Sortie : « Breath Shaper (virtual output) » crée un port utilisable par votre DAW (il apparaît sous le nom « Breath Shaper Out »). Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
+    help_mac: "Sortie : « Breath Shaper (virtual output) » crée un port utilisable par votre DAW (il apparaît sous le nom « Breath Shaper Out »). Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
     help_other: "Choisissez votre instrument en entrée et un port virtuel en sortie ; dans le DAW, utilisez l’autre côté de ce port.",
     breath: "Souffle", ccin: "CC souffle en entrée", ccout: "CC souffle en sortie",
     in_min: "Entrée min", in_max: "Entrée max", curve: "Courbe (<1 doux, >1 dur)", out_min: "Sortie min", out_max: "Sortie max", smoothing_ms: "Lissage (ms)",
@@ -205,6 +207,7 @@ const T = {
     refresh: "Actualizar", start: "Iniciar", restart: "Reiniciar", stop: "Detener", stopped: "Detenido",
     help_windows: "Salida: en Windows 11 elige «Default App Loopback (A)» y activa «Default App Loopback (B)» en tu DAW. En Windows 10 usa un puerto de loopMIDI. En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
     help_linux: "Salida: «Breath Shaper (virtual output)» crea un puerto que tu DAW puede usar (aparece como «Breath Shaper Out»). En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
+    help_mac: "Salida: «Breath Shaper (virtual output)» crea un puerto que tu DAW puede usar (aparece como «Breath Shaper Out»). En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
     help_other: "Elige tu instrumento como entrada y un puerto virtual como salida; en el DAW, usa el otro lado de ese puerto.",
     breath: "Soplo", ccin: "CC de soplo de entrada", ccout: "CC de soplo de salida",
     in_min: "Entrada mín.", in_max: "Entrada máx.", curve: "Curva (<1 suave, >1 dura)", out_min: "Salida mín.", out_max: "Salida máx.", smoothing_ms: "Suavizado (ms)",
@@ -299,7 +302,7 @@ function applyTexts() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
   document.querySelectorAll("[data-tip]").forEach(e => e.title = t(e.dataset.tip));
-  $("portHelp").textContent = t(OS === "windows" ? "help_windows" : OS === "linux" ? "help_linux" : "help_other");
+  $("portHelp").textContent = t(OS === "windows" ? "help_windows" : OS === "linux" ? "help_linux" : OS === "darwin" ? "help_mac" : "help_other");
   $("modes").innerHTML = MODES.map(m => `
     <label title="${t("tip_m_" + m)}"><span class="t"><input type="radio" name="vm" value="${m}"> ${t("m_" + m)}</span>${dots([m])}</label>`).join("");
   document.querySelectorAll("input[name=vm]").forEach(r => {

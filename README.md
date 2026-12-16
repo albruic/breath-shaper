@@ -1,4 +1,4 @@
-# Breath Shaper 2.0
+# Breath Shaper 2.1
 
 Breath and velocity shaping **for all MIDI wind controllers**.
 
@@ -8,7 +8,7 @@ Designed with and for the Odisei Travel Clarinet. It works with any controller t
 wind controller  →  Breath Shaper  →  virtual MIDI port  →  your DAW / virtual instruments
 ```
 
-**[Download the latest version](../../releases/latest)** (file `Breath-Shaper-x.y.z.zip` under *Assets*).
+**[Download the latest version](../../releases/latest)** Under *Assets*, take `Breath-Shaper-x.y.z-Windows-Linux.zip` or `Breath-Shaper-x.y.z-macOS.zip`.
 
 Other languages: [Français](LISEZ-MOI.md) · [Español](LEEME.md)
 
@@ -23,10 +23,14 @@ Breath Shaper keeps the velocity variable, so you keep the accent. It also gives
 
 ## What is in the package
 
+There are two downloads, one for Windows and Linux and one for macOS. Both also contain the DAW scripts and the guides in English, French and Spanish.
+
 | File | What it is |
 |---|---|
 | `Breath Shaper.exe` | Windows 10/11 (64-bit) app. Nothing to install. |
 | `breath-shaper-linux-x86_64` | Linux (64-bit) app. |
+| `Breath Shaper.app` | macOS 13 or later app (Apple silicon and Intel). |
+| `breath-shaper-macos` | The same Mac program without the app wrapper, to start from Terminal. |
 | `daw-scripts/Breath Shaper (Logic Scripter).js` | The same processing inside **Logic Pro** (Mac), with no app and no virtual port. |
 | `daw-scripts/Breath Shaper.jsfx` | The same processing inside **REAPER** (Windows, Mac, Linux), with no app and no virtual port. |
 | `app/` (GitHub) | Source code (Go), for developers. |
@@ -60,13 +64,22 @@ On Windows 10, a MIDI port can usually be opened by only one program at a time. 
 3. **Input**: your controller. **Output**: **Breath Shaper (virtual output)**. Click **Start**.
 4. In your DAW, use the MIDI input **Breath Shaper Out**. It is an ALSA sequencer port: REAPER and Bitwig see ALSA ports directly. For JACK-only applications, the port must be bridged to JACK (PipeWire usually does it; otherwise use a2jmidid).
 
-### macOS
+### macOS (13 Ventura or later, Apple silicon or Intel)
 
-There is no ready-made Mac app yet. In the meantime:
+Breath Shaper creates its own virtual MIDI port, so **nothing else needs to be installed** (no IAC bus).
 
-- **Logic Pro**: use the Scripter script (see *Inside your DAW*).
-- **REAPER**: use the JSFX script.
-- Developers: the source code is included. A Mac version only needs a CoreMIDI file (see [README-DEV.md](README-DEV.md)).
+1. Unzip the download and move **Breath Shaper.app** to your Applications folder.
+2. The first time, macOS blocks the app because it is not notarized by Apple:
+   - **macOS 15 Sequoia and later**: double-click the app and click **Done**. Open **System Settings › Privacy & Security**, scroll down to *"Breath Shaper" was blocked* and click **Open Anyway**, then confirm.
+   - **macOS 13 and 14**: right-click (or Control-click) the app, choose **Open**, then click **Open**.
+   - Or, in Terminal: `xattr -dr com.apple.quarantine "/Applications/Breath Shaper.app"`.
+3. The window opens in Chrome or Edge if one of them is installed, otherwise in Safari. The app has no Dock icon: click **Quit** in the window to stop it. If you close the window, open the app again to get it back.
+4. **Input**: your controller. **Output**: **Breath Shaper (virtual output)**. Click **Start**.
+5. In your DAW, use the MIDI input **Breath Shaper Out** and disable your controller itself (see *DAW setup* below). Logic Pro sees new MIDI inputs automatically.
+
+`breath-shaper-macos` is the same program for Terminal: `./breath-shaper-macos` (Ctrl+C to stop).
+
+You can also do without the app: in **Logic Pro** use the Scripter script, in **REAPER** the JSFX script (see *Inside your DAW*).
 
 ### Android and iOS
 
@@ -118,6 +131,8 @@ Input min and Input max (🟢) are also used by *Velocity from breath*.
 
 **Good starting point:** breath neutral, *Velocity from breath* or *Controller velocity, reshaped*, Velocity min about 8–20, Velocity curve about 0.75. Play soft detached notes and raise Velocity min until none are too weak. Stop before soft notes all sound the same.
 
+**Softer attack:** the curve and smoothing also change the feel of a patch. With some smoothing (and a breath curve above 1), a plucky or very percussive patch gets a slower, pad-like attack, while fast and precise patches stay good for staccato.
+
 ### Monitor
 
 The window shows the breath received and sent, the velocity of the last note (received → sent), and the curves: breath in orange, velocity in the colour of the selected mode.
@@ -126,7 +141,7 @@ The window shows the breath received and sent, the velocity of the last note (re
 
 The principle is the same everywhere:
 
-1. Enable the **other side** of the virtual port as a MIDI input: *Default App Loopback (B)*, the loopMIDI port, or *Breath Shaper Out* on Linux.
+1. Enable the **other side** of the virtual port as a MIDI input: *Default App Loopback (B)*, the loopMIDI port, or *Breath Shaper Out* on macOS and Linux.
 2. **Disable your controller itself** in the DAW. Otherwise every note arrives twice: once raw and once shaped.
 
 Menu names may differ slightly between versions.
@@ -135,7 +150,7 @@ Menu names may differ slightly between versions.
 - **Bitwig Studio**: *Settings › Controllers*. Add a *Generic MIDI Keyboard* whose input is the virtual port, and remove the one that uses your controller.
 - **Cubase / Nuendo**: *Studio › Studio Setup › MIDI Port Setup*. Untick *In 'All MIDI Inputs'* for your controller and keep it for the virtual port.
 - **FL Studio**: *Options › MIDI settings*. Enable the virtual port in the input list and disable your controller.
-- **Logic Pro (Mac)**: use the Scripter script below. No port setup is needed.
+- **Logic Pro (Mac)**: either use the Scripter script below (no port setup is needed), or the app: in *Logic Pro › Settings › MIDI › Inputs*, keep **Breath Shaper Out** on and turn your controller off.
 - **REAPER**: either use the JSFX script, or *Options › Preferences › MIDI Inputs*: enable the virtual port and disable your controller.
 - **Reason**: *Edit › Preferences › MIDI*. Point the keyboard or surface that used your controller to the virtual port, and untick your controller in *Easy MIDI Inputs*.
 - **Studio One**: *Options (Mac: Preferences) › External Devices*. Add a new keyboard that receives from the virtual port, and remove or disable the one that uses your controller.
@@ -153,7 +168,7 @@ Menu names may differ slightly between versions.
 1. *Options › Show REAPER resource path in explorer/finder*, then copy `Breath Shaper.jsfx` into the **Effects** folder.
 2. On the instrument track, add **JS: Breath Shaper** as the first effect, before the instrument, or as input FX.
 
-These two scripts have not yet been tested in Logic and REAPER: feedback is welcome.
+Both scripts were tested by a user in Logic Pro 13 and REAPER 7 on an Apple silicon Mac: their results match the app exactly. Feedback is welcome.
 
 ## Troubleshooting
 
@@ -161,7 +176,7 @@ These two scripts have not yet been tested in Logic and REAPER: feedback is welc
 - **"cannot open input"**: another program is using the controller (often the DAW). Disable it there, or close that program.
 - **Notes twice / flanging**: the DAW still receives your controller directly. Disable it in the DAW.
 - **The window was closed**: start Breath Shaper again. It shows the window of the running copy.
-- **Settings file**: Windows `%AppData%\Breath Shaper\settings.json`, Linux `~/.config/Breath Shaper/settings.json`.
+- **Settings file**: Windows `%AppData%\Breath Shaper\settings.json`, Linux `~/.config/Breath Shaper/settings.json`, macOS `~/Library/Application Support/Breath Shaper/settings.json`.
 
 ## Technical notes
 

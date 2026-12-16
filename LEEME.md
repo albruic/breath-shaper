@@ -1,4 +1,4 @@
-# Breath Shaper 2.0
+# Breath Shaper 2.1
 
 Ajuste del soplo y de la velocidad **para todos los controladores de viento MIDI**.
 
@@ -8,7 +8,7 @@ Creado con y para la Travel Clarinet de Odisei. Funciona con cualquier controlad
 controlador de viento  →  Breath Shaper  →  puerto MIDI virtual  →  tu DAW / instrumentos virtuales
 ```
 
-**[Descargar la última versión](../../releases/latest)** (archivo `Breath-Shaper-x.y.z.zip` en *Assets*).
+**[Descargar la última versión](../../releases/latest)** En *Assets*, elige `Breath-Shaper-x.y.z-Windows-Linux.zip` o `Breath-Shaper-x.y.z-macOS.zip`.
 
 Otros idiomas: [English](README.md) · [Français](LISEZ-MOI.md)
 
@@ -23,10 +23,14 @@ Breath Shaper mantiene la velocidad variable, así que conservas el acento. Adem
 
 ## Contenido del paquete
 
+Hay dos descargas, una para Windows y Linux y otra para macOS. Las dos contienen también los scripts para DAW y las guías en inglés, francés y español.
+
 | Archivo | Qué es |
 |---|---|
 | `Breath Shaper.exe` | Aplicación para Windows 10/11 (64 bits). No hay que instalar nada. |
 | `breath-shaper-linux-x86_64` | Aplicación para Linux (64 bits). |
+| `Breath Shaper.app` | Aplicación para macOS 13 o posterior (Apple silicon e Intel). |
+| `breath-shaper-macos` | El mismo programa para Mac sin el envoltorio de aplicación, para abrir desde Terminal. |
 | `daw-scripts/Breath Shaper (Logic Scripter).js` | El mismo procesamiento dentro de **Logic Pro** (Mac), sin aplicación ni puerto virtual. |
 | `daw-scripts/Breath Shaper.jsfx` | El mismo procesamiento dentro de **REAPER** (Windows, Mac, Linux), sin aplicación ni puerto virtual. |
 | `app/` (GitHub) | Código fuente (Go), para desarrolladores. |
@@ -60,13 +64,22 @@ En Windows 10, un puerto MIDI normalmente solo puede abrirlo un programa a la ve
 3. **Entrada**: tu instrumento. **Salida**: **Breath Shaper (virtual output)**. Haz clic en **Iniciar**.
 4. En tu DAW, usa la entrada MIDI **Breath Shaper Out**. Es un puerto del secuenciador ALSA: REAPER y Bitwig ven directamente los puertos ALSA. Para aplicaciones que solo usan JACK, hay que conectar el puerto a JACK (PipeWire suele hacerlo; si no, usa a2jmidid).
 
-### macOS
+### macOS (13 Ventura o posterior, Apple silicon o Intel)
 
-Todavía no hay una aplicación para Mac lista para usar. Mientras tanto:
+Breath Shaper crea su propio puerto MIDI virtual: **no hay que instalar nada más** (ni bus IAC).
 
-- **Logic Pro**: usa el script de Scripter (ver *Dentro de tu DAW*).
-- **REAPER**: usa el script JSFX.
-- Desarrolladores: el código fuente está incluido. Una versión para Mac solo necesita un archivo CoreMIDI (ver [README-DEV.md](README-DEV.md)).
+1. Descomprime la descarga y mueve **Breath Shaper.app** a tu carpeta Aplicaciones.
+2. La primera vez, macOS bloquea la aplicación porque no está notarizada por Apple:
+   - **macOS 15 Sequoia y posteriores**: haz doble clic en la aplicación y cierra el aviso. Abre **Ajustes del Sistema › Privacidad y seguridad**, baja hasta *Se ha bloqueado «Breath Shaper»* y haz clic en **Abrir igualmente**; después, confirma.
+   - **macOS 13 y 14**: haz clic derecho (o Control-clic) en la aplicación, elige **Abrir** y después **Abrir**.
+   - O bien, en Terminal: `xattr -dr com.apple.quarantine "/Applications/Breath Shaper.app"`.
+3. La ventana se abre en Chrome o Edge si alguno está instalado; si no, en Safari. La aplicación no tiene icono en el Dock: haz clic en **Salir** en la ventana para detenerla. Si cierras la ventana, abre otra vez la aplicación para recuperarla.
+4. **Entrada**: tu instrumento. **Salida**: **Breath Shaper (virtual output)**. Haz clic en **Iniciar**.
+5. En tu DAW, usa la entrada MIDI **Breath Shaper Out** y desactiva el propio instrumento (ver *Ajuste del DAW* más abajo). Logic Pro detecta automáticamente las nuevas entradas MIDI.
+
+`breath-shaper-macos` es el mismo programa para Terminal: `./breath-shaper-macos` (Ctrl+C para detenerlo).
+
+También puedes prescindir de la aplicación: en **Logic Pro** usa el script de Scripter y en **REAPER** el script JSFX (ver *Dentro de tu DAW*).
 
 ### Android e iOS
 
@@ -118,6 +131,8 @@ Entrada mín. y Entrada máx. (🟢) también los usa *Velocidad a partir del so
 
 **Buen punto de partida:** soplo neutro, *Velocidad a partir del soplo* o *Velocidad del instrumento, remodelada*, Velocidad mín. entre 8 y 20, Curva de velocidad alrededor de 0,75. Toca notas sueltas suaves y sube Velocidad mín. hasta que ninguna sea demasiado débil. Para antes de que todas las notas suaves suenen igual.
 
+**Ataque más suave:** la curva y el suavizado también cambian el carácter de un patch. Con algo de suavizado (y una curva de soplo por encima de 1), un sonido muy percusivo gana un ataque más lento, tipo pad, mientras que los sonidos rápidos y precisos siguen siendo perfectos para el staccato.
+
 ### Monitor
 
 La ventana muestra el soplo recibido y enviado, la velocidad de la última nota (recibida → enviada) y las curvas: el soplo en naranja, la velocidad en el color del modo elegido.
@@ -126,7 +141,7 @@ La ventana muestra el soplo recibido y enviado, la velocidad de la última nota 
 
 El principio es el mismo en todos:
 
-1. Activa **el otro lado** del puerto virtual como entrada MIDI: *Default App Loopback (B)*, el puerto loopMIDI, o *Breath Shaper Out* en Linux.
+1. Activa **el otro lado** del puerto virtual como entrada MIDI: *Default App Loopback (B)*, el puerto loopMIDI, o *Breath Shaper Out* en macOS y Linux.
 2. **Desactiva el propio instrumento** en el DAW. Si no, cada nota llega dos veces: una sin procesar y otra ajustada.
 
 Los nombres de los menús pueden variar un poco según la versión y el idioma.
@@ -135,7 +150,7 @@ Los nombres de los menús pueden variar un poco según la versión y el idioma.
 - **Bitwig Studio**: *Settings › Controllers*. Añade un *Generic MIDI Keyboard* cuya entrada sea el puerto virtual y elimina el que usa tu instrumento.
 - **Cubase / Nuendo**: *Studio › Studio Setup › MIDI Port Setup*. Desmarca *In 'All MIDI Inputs'* para tu instrumento y déjalo marcado para el puerto virtual.
 - **FL Studio**: *Options › MIDI settings*. Activa el puerto virtual en la lista de entradas y desactiva tu instrumento.
-- **Logic Pro (Mac)**: usa el script de Scripter de abajo. No hace falta ajustar puertos.
+- **Logic Pro (Mac)**: usa el script de Scripter de abajo (no hace falta ajustar puertos) o la aplicación: en *Logic Pro › Ajustes › MIDI › Entradas*, deja activada **Breath Shaper Out** y desactiva tu instrumento.
 - **REAPER**: usa el script JSFX, o *Options › Preferences › MIDI Inputs*: activa el puerto virtual y desactiva tu instrumento.
 - **Reason**: *Edit › Preferences › MIDI*. Haz que el teclado o la superficie que usaba tu instrumento apunte al puerto virtual, y desmarca tu instrumento en *Easy MIDI Inputs*.
 - **Studio One**: *Options (Mac: Preferences) › External Devices*. Añade un teclado nuevo que reciba del puerto virtual, y elimina o desactiva el que usa tu instrumento.
@@ -153,7 +168,7 @@ Los nombres de los menús pueden variar un poco según la versión y el idioma.
 1. *Options › Show REAPER resource path in explorer/finder*, y copia `Breath Shaper.jsfx` en la carpeta **Effects**.
 2. En la pista del instrumento, añade **JS: Breath Shaper** como primer efecto, antes del instrumento, o como efecto de entrada.
 
-Estos dos scripts aún no se han probado en Logic y REAPER: tus comentarios son bienvenidos.
+Los dos scripts fueron probados por un usuario en Logic Pro 13 y REAPER 7 en un Mac con Apple Silicon: sus resultados coinciden exactamente con los de la aplicación. Tus comentarios son bienvenidos.
 
 ## Solución de problemas
 
@@ -161,7 +176,7 @@ Estos dos scripts aún no se han probado en Logic y REAPER: tus comentarios son 
 - **«cannot open input»**: otro programa está usando el instrumento (a menudo el DAW). Desactívalo allí o cierra ese programa.
 - **Notas dobles, efecto flanger**: el DAW sigue recibiendo el instrumento directamente. Desactívalo en el DAW.
 - **Se cerró la ventana**: abre Breath Shaper otra vez. Muestra la ventana de la copia que ya está en marcha.
-- **Archivo de ajustes**: Windows `%AppData%\Breath Shaper\settings.json`, Linux `~/.config/Breath Shaper/settings.json`.
+- **Archivo de ajustes**: Windows `%AppData%\Breath Shaper\settings.json`, Linux `~/.config/Breath Shaper/settings.json`, macOS `~/Library/Application Support/Breath Shaper/settings.json`.
 
 ## Notas técnicas
 

@@ -1,12 +1,11 @@
-//go:build !windows && !linux
+//go:build !windows && !linux && !darwin
 
 package main
 
 import "errors"
 
-// macOS and other systems: not written yet. A CoreMIDI backend (MIDIClientCreate,
-// MIDIInputPortCreate, MIDISourceCreate for a virtual output) only needs to
-// implement the Backend interface in backend.go.
+// Other systems (not Windows, Linux or macOS): not supported. A backend only
+// needs to implement the Backend interface in backend.go.
 type unsupportedBackend struct{}
 
 func (unsupportedBackend) Ports() ([]string, []string, error) {
