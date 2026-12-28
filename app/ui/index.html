@@ -68,6 +68,7 @@
   .q.open { color: #fff; background: var(--accent); border-color: var(--accent); }
   .tip { font-size: 13px; color: #555; background: #faf6f1; border-left: 3px solid var(--accent);
          border-radius: 0 6px 6px 0; padding: 6px 10px; margin: 2px 0 8px; }
+  #examples { gap: 6px 16px; } #examples .link { font-size: inherit; } .big #examples .link { padding: 6px 0; }
   .outf { display: flex; flex-wrap: wrap; gap: 4px 40px; align-items: flex-start; }
   .outf > div { flex: 1 1 280px; min-width: 0; }
   .outf label { cursor: help; } .outf select, .outf input[type=text] { font: inherit; padding: 5px 8px; border: 1px solid #c9c5bc; border-radius: 6px; background: #fff; margin-left: 6px; }
@@ -144,6 +145,7 @@
     <div class="help" id="presetNote"></div>
     <div class="presetEdit"><input type="text" id="presetName" maxlength="40" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done">
       <button id="presetSave"></button><button class="link" id="presetDelete" hidden></button></div>
+    <div class="presetEdit help" id="examples"><span data-t="ex_try"></span><button class="link" id="exUSB"></button><button class="link" id="exBT"></button></div>
   </section>
 
   <section class="card">
@@ -243,6 +245,8 @@ const T = {
     b_notes: "Notes", k_from: "except from", k_to: "to", k_none: "no exception", n_last: "Last note received:", n_none: "none yet", n_blocked: "blocked", n_sent: "passed on",
     o_last: "Last other message received:", o_none: "none yet", o_prog: "Program change", o_ch: "channel", o_blocked: "blocked", o_sent: "passed on",
     presets: "Saved settings", p_save: "Save", p_update: "Update", p_name: "Name (e.g. Piano)",
+    ex_try: "Examples to try:", ex_add: "Add", ex_del: "Remove", ex_piano: "Piano", ex_epiano: "Electric piano", ex_guitar: "Guitar", ex_bass: "Bass",
+    ex_wind: "Wind", ex_violin: "Violin", ex_lead: "Synth lead", ex_pad: "Pad",
     p_none: "Nothing saved yet. Set up a sound, type a name, then press Save.",
     p_changed: "“{0}” has been changed. Press Update to keep the changes.",
     p_delete: "Delete “{0}”", p_sure: "Press again to delete “{0}”",
@@ -308,6 +312,8 @@ const T = {
     b_notes: "Notes", k_from: "sauf de", k_to: "à", k_none: "aucune exception", n_last: "Dernière note reçue :", n_none: "aucune pour l’instant", n_blocked: "bloquée", n_sent: "transmise",
     o_last: "Dernier autre message reçu :", o_none: "aucun pour l’instant", o_prog: "Changement de programme", o_ch: "canal", o_blocked: "bloqué", o_sent: "transmis",
     presets: "Réglages enregistrés", p_save: "Enregistrer", p_update: "Mettre à jour", p_name: "Nom (ex. Piano)",
+    ex_try: "Exemples à essayer :", ex_add: "Ajouter", ex_del: "Retirer", ex_piano: "Piano", ex_epiano: "Piano électrique", ex_guitar: "Guitare", ex_bass: "Basse",
+    ex_wind: "Vent", ex_violin: "Violon", ex_lead: "Synthé solo", ex_pad: "Nappe",
     p_none: "Rien d’enregistré pour l’instant. Réglez un son, tapez un nom, puis appuyez sur Enregistrer.",
     p_changed: "« {0} » a été modifié. Appuyez sur Mettre à jour pour garder les changements.",
     p_delete: "Supprimer « {0} »", p_sure: "Appuyez encore pour supprimer « {0} »",
@@ -373,6 +379,8 @@ const T = {
     b_notes: "Notas", k_from: "excepto de", k_to: "a", k_none: "ninguna excepción", n_last: "Última nota recibida:", n_none: "ninguna por ahora", n_blocked: "bloqueada", n_sent: "transmitida",
     o_last: "Último otro mensaje recibido:", o_none: "ninguno por ahora", o_prog: "Cambio de programa", o_ch: "canal", o_blocked: "bloqueado", o_sent: "transmitido",
     presets: "Ajustes guardados", p_save: "Guardar", p_update: "Guardar cambios", p_name: "Nombre (p. ej. Piano)",
+    ex_try: "Ejemplos para probar:", ex_add: "Añadir", ex_del: "Quitar", ex_piano: "Piano", ex_epiano: "Piano eléctrico", ex_guitar: "Guitarra", ex_bass: "Bajo",
+    ex_wind: "Viento", ex_violin: "Violín", ex_lead: "Sinte solista", ex_pad: "Pad",
     p_none: "Todavía no hay nada guardado. Ajusta un sonido, escribe un nombre y pulsa Guardar.",
     p_changed: "«{0}» ha cambiado. Pulsa Guardar cambios para conservarlos.",
     p_delete: "Eliminar «{0}»", p_sure: "Pulsa otra vez para eliminar «{0}»",
@@ -494,6 +502,39 @@ function renderPresets() {
   $("presetSave").textContent = t((typed ? findPreset(typed) : changed) ? "p_update" : "p_save");
   $("presetDelete").hidden = !cur;
   $("presetDelete").textContent = say(confirmDelete ? "p_sure" : "p_delete");
+  $("exUSB").textContent = t(allThere(false) ? "ex_del" : "ex_add") + " USB";
+  $("exBT").textContent = t(allThere(true) ? "ex_del" : "ex_add") + " Bluetooth";
+}
+
+// Starting points by kind of sound, for an instrument like the Travel Clarinet played in an app
+// that follows CC7. Struck and plucked sounds: the attack counts, and a floor lets the note ring.
+// Sustained sounds: the breath does everything, so an even velocity and some smoothing.
+// Bluetooth is slower and sends the breath in bursts: shorter wait, higher minimum, more smoothing.
+const EXAMPLES = [ // mode, min, max, curve | breath curve, out min | USB: wait, smoothing | BT: wait, min, smoothing
+  ["ex_piano", "curve", 30, 97, 1, 1.75, 0, 15, 0, 10, 45, 0],
+  ["ex_epiano", "curve", 25, 110, 1.3, 1.25, 40, 15, 0, 10, 40, 0],
+  ["ex_guitar", "curve", 35, 105, 1.3, 1, 60, 15, 0, 10, 50, 0],
+  ["ex_bass", "curve", 50, 112, 1.2, 1, 50, 12, 0, 8, 60, 0],
+  ["ex_wind", "curve", 65, 105, 1, 1.5, 0, 8, 10, 5, 72, 15],
+  ["ex_violin", "curve", 50, 95, 1, 1.6, 0, 8, 25, 5, 58, 30],
+  ["ex_lead", "fixed", 100, 100, 1, 1.25, 0, 5, 5, 5, 100, 10],
+  ["ex_pad", "fixed", 90, 90, 1, 1.4, 0, 5, 40, 5, 90, 45],
+];
+const examples = bt => EXAMPLES.map(([name, mode, min, max, vc, curve, floor, wait, smooth, btWait, btMin, btSmooth]) => ({
+  name: t(name) + (bt ? " BT" : " USB"),
+  values: { in_min: 4, in_max: 127, curve, out_min: floor, out_max: 127, smoothing_ms: bt ? btSmooth : smooth,
+    breath_cc_out: 2, copy_cc11: false, copy_cc7: true, copy_aftertouch: false,
+    vel_mode: mode, vel_fixed: max, vel_min: bt ? btMin : min, vel_max: max, vel_curve: vc, attack_ms: bt ? btWait : wait },
+}));
+const same = (a, b) => JSON.stringify(SOUND_KEYS.map(k => a.values[k])) === JSON.stringify(SOUND_KEYS.map(k => b.values[k]));
+const allThere = bt => examples(bt).every(e => findPreset(e.name));
+
+// Adds the examples that are missing; when all are there, removes those left as they were
+function toggleExamples(bt) {
+  const ex = examples(bt), list = presetList();
+  confirmDelete = false;
+  queue("presets", allThere(bt) ? list.filter(p => !ex.some(e => e.name === p.name && same(e, p)))
+    : list.concat(ex.filter(e => !findPreset(e.name))));
 }
 
 function savePreset() {
@@ -753,6 +794,8 @@ async function init() {
   $("block_cc").addEventListener("keydown", e => { if (e.key === "Enter") $("block_cc").blur(); });
   $("presetSave").onclick = savePreset;
   $("presetDelete").onclick = deletePreset;
+  $("exUSB").onclick = () => toggleExamples(false);
+  $("exBT").onclick = () => toggleExamples(true);
   $("presetName").addEventListener("input", renderPresets);
   $("presetName").addEventListener("keydown", e => { if (e.key === "Enter") savePreset(); });
   $("neutral").onclick = () => { for (const k in NEUTRAL) queue(k, NEUTRAL[k]); fill(); };
