@@ -35,6 +35,6 @@ func main() {
 			p.Step(dt)
 		}
 		m := p.Monitor()
-		fmt.Fprintf(out, "= %d %d %d %d %d %d %s\n", m.BreathIn, m.BreathOut, m.VelIn, m.VelOut, m.Notes, m.Other, p.Settings().BlockCC)
+		fmt.Fprintf(out, "= %d %d %d %d %d %d %d %d %d %s\n", m.BreathIn, m.BreathOut, m.VelIn, m.VelOut, m.Notes, m.Other, m.Note, p.Settings().KeepFrom, p.Settings().KeepTo, p.Settings().BlockCC)
 	}
 }

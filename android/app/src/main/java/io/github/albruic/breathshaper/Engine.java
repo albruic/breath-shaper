@@ -31,6 +31,8 @@ final class Engine {
         int out_channel = 0; // 0 = same as the instrument, 1..16
         boolean block_program, block_bend, block_aftertouch;
         String block_cc = ""; // "1, 64, 102-119"
+        boolean block_notes;
+        int keep_from = -1, keep_to = -1; // these notes pass even so; -1 = none
         String presets = "[]"; // [{name, values}], used by the window only
 
         /** Keeps every value in a valid range. */
@@ -51,6 +53,17 @@ final class Engine {
             attack_ms = clamp(attack_ms, 0, 200);
             out_channel = clamp(out_channel, 0, 16);
             block_cc = formatCCs(parseCCs(block_cc));
+            keep_from = clamp(keep_from, -1, 127);
+            keep_to = clamp(keep_to, -1, 127);
+            if (keep_from < 0) {
+                keep_to = -1;
+            } else if (keep_to < 0) {
+                keep_to = keep_from;
+            } else if (keep_to < keep_from) {
+                int n = keep_from;
+                keep_from = keep_to;
+                keep_to = n;
+            }
         }
 
         /** The breath from which a note may start when the attack wait is on: a little above
@@ -152,6 +165,8 @@ final class Engine {
         int breathIn, breathOut, velIn, velOut, notes;
         /** Last message that is neither a note nor the breath: status, 2 values, blocked. */
         int[] other = new int[4];
+        /** Last note received (-1: none yet), blocked. */
+        int[] note = {-1, 0};
     }
 
     /** Transforms incoming MIDI messages. Thread-safe. */
@@ -180,6 +195,8 @@ final class Engine {
         private int outChannel;
         private boolean noProgram, noBend, noAftertouch;
         private boolean[] noCC = new boolean[120];
+        private boolean noNotes;
+        private int keepFrom = -1, keepTo = -1;
         private boolean[] bent = new boolean[16], pressed = new boolean[16];
         private boolean[][] heldCC = new boolean[16][120];
 
@@ -231,6 +248,7 @@ final class Engine {
             m.velOut = mon.velOut;
             m.notes = mon.notes;
             m.other = mon.other.clone();
+            m.note = mon.note.clone();
             return m;
         }
 
@@ -249,10 +267,13 @@ final class Engine {
             boolean[] cc = parseCCs(s.block_cc);
             boolean moved = s.out_channel != outChannel;
             if (!moved && s.block_program == noProgram && s.block_bend == noBend
-                    && s.block_aftertouch == noAftertouch && Arrays.equals(cc, noCC)) return;
+                    && s.block_aftertouch == noAftertouch && Arrays.equals(cc, noCC)
+                    && s.block_notes == noNotes && s.keep_from == keepFrom && s.keep_to == keepTo) return;
             for (int ch = 0; ch < 16; ch++) {
-                for (int n = 0; moved && n < 128; n++) {
-                    if (playing.contains(ch << 8 | n)) send((byte) (0x80 | ch), (byte) n, (byte) 0);
+                for (int n = 0; n < 128; n++) {
+                    if ((moved || noteBlocked(n, s.block_notes, s.keep_from, s.keep_to)) && playing.remove(ch << 8 | n)) {
+                        send((byte) (0x80 | ch), (byte) n, (byte) 0);
+                    }
                 }
                 if (bent[ch] && (moved || s.block_bend)) {
                     send((byte) (0xE0 | ch), (byte) 0, (byte) 0x40);
@@ -269,23 +290,28 @@ final class Engine {
                     }
                 }
             }
-            if (moved) {
-                pending.clear();
-                playing.clear();
-            }
+            if (moved || s.block_notes) pending.clear();
             outChannel = s.out_channel;
             noProgram = s.block_program;
             noBend = s.block_bend;
             noAftertouch = s.block_aftertouch;
             noCC = cc;
+            noNotes = s.block_notes;
+            keepFrom = s.keep_from;
+            keepTo = s.keep_to;
             lastSent.clear();
+        }
+
+        private static boolean noteBlocked(int n, boolean block, int from, int to) {
+            return block && (n < from || n > to || from < 0);
         }
 
         /** Filters what is neither a note nor the breath. */
         private boolean blocked(int kind, int ch, int d1, int d2) {
             boolean b;
             switch (kind) {
-                case 0xA0: case 0xD0: b = noAftertouch; break;
+                case 0xA0: b = noAftertouch || noteBlocked(d1, noNotes, keepFrom, keepTo); break;
+                case 0xD0: b = noAftertouch; break;
                 case 0xB0: b = d1 < 120 && (noCC[d1] || noProgram && (d1 == 0 || d1 == 32)); break; // 0 and 32: bank
                 case 0xC0: b = noProgram; break;
                 case 0xE0: b = noBend; break;
@@ -336,6 +362,9 @@ final class Engine {
                 return;
             }
             if (kind == 0x90 && d2 > 0) {
+                boolean b = noteBlocked(d1, noNotes, keepFrom, keepTo);
+                mon.note = new int[] {d1, b ? 1 : 0};
+                if (b) return;
                 if (mustWait(d2)) {
                     pending.add(new byte[] {msg[0], msg[1], msg[2]});
                     fullBreath();
@@ -345,6 +374,7 @@ final class Engine {
                 return;
             }
             if (kind == 0x80 || kind == 0x90) {
+                if (noteBlocked(d1, noNotes, keepFrom, keepTo)) return;
                 int key = (status & 0x0F) << 8 | d1;
                 if (!dropPending(key) && !playing.contains(key) && s.attack_ms > 0 && haveBreath) {
                     return; // this note never started

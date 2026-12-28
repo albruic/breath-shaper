@@ -73,6 +73,7 @@
   .outf label { cursor: help; } .outf select, .outf input[type=text] { font: inherit; padding: 5px 8px; border: 1px solid #c9c5bc; border-radius: 6px; background: #fff; margin-left: 6px; }
   .outf input[type=text] { width: 140px; min-width: 0; } .outf select { max-width: 210px; }
   .outf .row1 { display: flex; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+  .outf .keep { gap: 4px 6px; margin-left: 26px; } .outf .keep select { max-width: 170px; margin-left: 6px; }
   .big .outf input[type=text] { font-size: 16px; padding: 8px 10px; }
   .presets { display: flex; flex-wrap: wrap; gap: 8px; }
   .presets button { border-radius: 20px; padding: 6px 16px; }
@@ -172,10 +173,13 @@
     <div class="outf">
       <div>
         <label class="row1" data-tip="tip_ochan"><span data-t="ochan"></span><select id="out_channel"></select></label>
+        <div class="help" id="noteMsg"></div>
         <div class="help" id="otherMsg"></div>
       </div>
       <div class="checks">
         <span data-t="blk"></span>
+        <label data-tip="tip_b_notes"><input type="checkbox" id="block_notes"> <span data-t="b_notes"></span></label>
+        <div class="row1 keep" id="keepRow"><span data-t="k_from"></span><select id="keep_from"></select><span id="keepToBox"><span data-t="k_to"></span><select id="keep_to"></select></span></div>
         <label data-tip="tip_b_prog"><input type="checkbox" id="block_program"> <span data-t="b_prog"></span></label>
         <label data-tip="tip_b_bend"><input type="checkbox" id="block_bend"> <span data-t="b_bend"></span></label>
         <label data-tip="tip_b_at"><input type="checkbox" id="block_aftertouch"> <span data-t="b_at"></span></label>
@@ -234,8 +238,9 @@ const T = {
     neutral: "Reset breath to neutral (unchanged signal)",
     velocity: "Velocity", m_curve: "Controller velocity, reshaped", m_fixed: "Fixed velocity", m_breath: "Velocity from breath",
     vel_fixed: "Fixed value", vel_min: "Velocity min (base)", vel_max: "Velocity max", vel_curve: "Velocity curve",
-    outf: "Output channel and filter", ochan: "MIDI channel", o_same: "Same as the instrument",
+    outf: "Output channel and filter", ochan: "MIDI channel", o_same: "Unchanged",
     blk: "Do not pass on from the instrument:", b_prog: "Program and bank changes", b_bend: "Pitch bend", b_at: "Aftertouch", b_cc: "CC numbers",
+    b_notes: "Notes", k_from: "except from", k_to: "to", k_none: "no exception", n_last: "Last note received:", n_none: "none yet", n_blocked: "blocked", n_sent: "passed on",
     o_last: "Last other message received:", o_none: "none yet", o_prog: "Program change", o_ch: "channel", o_blocked: "blocked", o_sent: "passed on",
     presets: "Saved settings", p_save: "Save", p_update: "Update", p_name: "Name (e.g. Piano)",
     p_none: "Nothing saved yet. Set up a sound, type a name, then press Save.",
@@ -264,6 +269,7 @@ const T = {
     tip_vel_min: "No note will be softer than this. Raise it if soft attacks are too weak or silent.",
     tip_vel_max: "No note will be louder than this.",
     tip_ochan: "Sends everything on this MIDI channel. Useful when an app listens to your instrument and to Breath Shaper at the same time and plays each note twice: set the app to this channel only.",
+    tip_b_notes: "Sends only the breath, for example to play the notes on a keyboard and use your wind controller just for expression. The exception lets a range of notes through, for example to get rid of stray low notes.",
     tip_b_prog: "Prevents the sound from changing when your instrument sends a program change (also called patch change).",
     tip_b_bend: "Ignores the pitch bend of your instrument.",
     tip_b_at: "Ignores the aftertouch of your instrument. Your breath sent as aftertouch still works.",
@@ -297,8 +303,9 @@ const T = {
     neutral: "Remettre le souffle au neutre (signal inchangé)",
     velocity: "Vélocité", m_curve: "Vélocité de l’instrument, remodelée", m_fixed: "Vélocité fixe", m_breath: "Vélocité tirée du souffle",
     vel_fixed: "Valeur fixe", vel_min: "Vélocité min (base)", vel_max: "Vélocité max", vel_curve: "Courbe de vélocité",
-    outf: "Canal et filtre de sortie", ochan: "Canal MIDI", o_same: "Le même que l’instrument",
+    outf: "Canal et filtre de sortie", ochan: "Canal MIDI", o_same: "Inchangé",
     blk: "Ne pas transmettre, venant de l’instrument :", b_prog: "Changements de programme et de banque", b_bend: "Pitch bend", b_at: "Aftertouch", b_cc: "Numéros de CC",
+    b_notes: "Notes", k_from: "sauf de", k_to: "à", k_none: "aucune exception", n_last: "Dernière note reçue :", n_none: "aucune pour l’instant", n_blocked: "bloquée", n_sent: "transmise",
     o_last: "Dernier autre message reçu :", o_none: "aucun pour l’instant", o_prog: "Changement de programme", o_ch: "canal", o_blocked: "bloqué", o_sent: "transmis",
     presets: "Réglages enregistrés", p_save: "Enregistrer", p_update: "Mettre à jour", p_name: "Nom (ex. Piano)",
     p_none: "Rien d’enregistré pour l’instant. Réglez un son, tapez un nom, puis appuyez sur Enregistrer.",
@@ -327,6 +334,7 @@ const T = {
     tip_vel_min: "Aucune note ne sera plus douce. Montez-la si les attaques douces sont trop faibles ou muettes.",
     tip_vel_max: "Aucune note ne sera plus forte.",
     tip_ochan: "Envoie tout sur ce canal MIDI. Utile quand une appli écoute à la fois votre instrument et Breath Shaper et joue chaque note deux fois : réglez l’appli sur ce canal seulement.",
+    tip_b_notes: "N’envoie que le souffle, par exemple pour jouer les notes au clavier et garder votre instrument à vent pour l’expression. L’exception laisse passer une zone de notes, par exemple pour supprimer des notes graves parasites.",
     tip_b_prog: "Évite que le son change quand votre instrument envoie un changement de programme (ou de patch).",
     tip_b_bend: "Ignore le pitch bend de votre instrument.",
     tip_b_at: "Ignore l’aftertouch de votre instrument. Votre souffle envoyé en aftertouch continue de fonctionner.",
@@ -360,8 +368,9 @@ const T = {
     neutral: "Volver el soplo a neutro (señal sin cambios)",
     velocity: "Velocidad", m_curve: "Velocidad del instrumento, remodelada", m_fixed: "Velocidad fija", m_breath: "Velocidad a partir del soplo",
     vel_fixed: "Valor fijo", vel_min: "Velocidad mín. (base)", vel_max: "Velocidad máx.", vel_curve: "Curva de velocidad",
-    outf: "Canal y filtro de salida", ochan: "Canal MIDI", o_same: "El mismo que el instrumento",
+    outf: "Canal y filtro de salida", ochan: "Canal MIDI", o_same: "Sin cambios",
     blk: "No transmitir lo que venga del instrumento:", b_prog: "Cambios de programa y de banco", b_bend: "Pitch bend", b_at: "Aftertouch", b_cc: "Números de CC",
+    b_notes: "Notas", k_from: "excepto de", k_to: "a", k_none: "ninguna excepción", n_last: "Última nota recibida:", n_none: "ninguna por ahora", n_blocked: "bloqueada", n_sent: "transmitida",
     o_last: "Último otro mensaje recibido:", o_none: "ninguno por ahora", o_prog: "Cambio de programa", o_ch: "canal", o_blocked: "bloqueado", o_sent: "transmitido",
     presets: "Ajustes guardados", p_save: "Guardar", p_update: "Guardar cambios", p_name: "Nombre (p. ej. Piano)",
     p_none: "Todavía no hay nada guardado. Ajusta un sonido, escribe un nombre y pulsa Guardar.",
@@ -390,6 +399,7 @@ const T = {
     tip_vel_min: "Ninguna nota será más suave. Súbela si los ataques suaves son demasiado débiles o mudos.",
     tip_vel_max: "Ninguna nota será más fuerte.",
     tip_ochan: "Envía todo por este canal MIDI. Útil cuando una app escucha a la vez tu instrumento y Breath Shaper y toca cada nota dos veces: ajusta la app solo a este canal.",
+    tip_b_notes: "Envía solo el soplo, por ejemplo para tocar las notas en un teclado y usar tu instrumento de viento solo para la expresión. La excepción deja pasar una zona de notas, por ejemplo para eliminar notas graves parásitas.",
     tip_b_prog: "Evita que cambie el sonido cuando tu instrumento envía un cambio de programa (o de patch).",
     tip_b_bend: "Ignora el pitch bend de tu instrumento.",
     tip_b_at: "Ignora el aftertouch de tu instrumento. Tu soplo enviado como aftertouch sigue funcionando.",
@@ -506,12 +516,30 @@ function deletePreset() {
   queue("presets", presetList().filter(p => p.name !== name));
 }
 
-const CHECKS = ["copy_cc11", "copy_cc7", "copy_aftertouch", "block_program", "block_bend", "block_aftertouch"];
+const CHECKS = ["copy_cc11", "copy_cc7", "copy_aftertouch", "block_notes", "block_program", "block_bend", "block_aftertouch"];
+const noteName = n => ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"][n % 12] + (Math.floor(n / 12) - 1) + " (" + n + ")";
+
+// Notes that still pass when notes are blocked
+function renderKeep() {
+  const from = S.keep_from ?? -1, to = S.keep_to ?? -1;
+  $("keepRow").hidden = !S.block_notes;
+  $("keepToBox").hidden = from < 0;
+  $("keep_from").value = from; $("keep_to").value = to < 0 ? from : to;
+}
+function keepChanged() {
+  const from = Number($("keep_from").value), had = (S.keep_from ?? -1) >= 0;
+  const to = from < 0 ? -1 : had ? Number($("keep_to").value) : 127;
+  queue("keep_from", from); queue("keep_to", to); renderKeep();
+}
 
 // The last message that is neither a note nor the breath: shows what an instrument sends unasked
-let other = null;
-function renderOther(o) {
+let other = null, lastNote = null;
+function renderOther(o, n) {
   if (o) other = o;
+  if (n) lastNote = n;
+  const got = lastNote && lastNote[0] >= 0;
+  const ns = t("n_last") + " " + (got ? noteName(lastNote[0]) + " → " + t(lastNote[1] ? "n_blocked" : "n_sent") : t("n_none"));
+  if ($("noteMsg").textContent !== ns) $("noteMsg").textContent = ns;
   let what = t("o_none");
   if (other && other[0]) {
     const [status, a, b, blocked] = other, kind = status & 0xF0;
@@ -531,6 +559,7 @@ function queue(k, v) {
     const p = pending; pending = {};
     try { S = Object.assign(S, await api("/api/settings", p)); } catch (e) { console.error(e); }
     if ("block_cc" in p) $("block_cc").value = S.block_cc; // as understood
+    if ("keep_from" in p) renderKeep();
   }, 80);
   drawCurve(); updateModes(); renderPresets();
 }
@@ -553,7 +582,7 @@ function applyTexts() {
     r.addEventListener("change", () => queue("vel_mode", r.value));
   });
   document.querySelectorAll("[data-tip]").forEach(e => { e.title = t(e.dataset.tip); if (touch) helpButton(e); });
-  if ($("out_channel").options.length) $("out_channel").options[0].text = t("o_same");
+  if ($("out_channel").options.length) { $("out_channel").options[0].text = t("o_same"); $("keep_from").options[0].text = t("k_none"); }
   renderOther(); renderStatus(); renderPresets();
 }
 
@@ -588,6 +617,7 @@ function fill() {
   for (const k of ["breath_cc_in", "breath_cc_out"]) $(k).value = S[k];
   for (const k of CHECKS) $(k).checked = !!S[k];
   $("out_channel").value = S.out_channel || 0;
+  renderKeep();
   if (document.activeElement !== $("block_cc")) $("block_cc").value = S.block_cc || "";
   document.querySelectorAll("input[name=vm]").forEach(r => r.checked = r.value === S.vel_mode);
   updateModes(); drawCurve(); renderPresets();
@@ -684,7 +714,7 @@ function showMonitor(m) {
   $("bout").style.width = (m.out / 1.27) + "%"; $("vout").textContent = m.out;
   if (m.notes) { $("velIn").textContent = m.vel_in; $("velOut").textContent = m.vel_out; }
   if (m.in !== lastIn) { lastIn = m.in; drawCurve(); }
-  if (m.other) renderOther(m.other);
+  if (m.other) renderOther(m.other, m.note);
 }
 
 function monitor() {
@@ -714,6 +744,10 @@ async function init() {
     $(k).addEventListener("change", () => queue(k, Math.max(0, Math.min(127, Number($(k).value) || 0))));
   for (const k of CHECKS) $(k).addEventListener("change", () => queue(k, $(k).checked));
   for (let c = 0; c <= 16; c++) $("out_channel").add(new Option(c || "", c));
+  $("block_notes").addEventListener("change", renderKeep);
+  $("keep_from").add(new Option("", -1));
+  for (let n = 0; n < 128; n++) for (const k of ["keep_from", "keep_to"]) $(k).add(new Option(noteName(n), n));
+  $("keep_from").onchange = $("keep_to").onchange = keepChanged;
   $("out_channel").onchange = () => queue("out_channel", Number($("out_channel").value));
   $("block_cc").addEventListener("change", () => queue("block_cc", $("block_cc").value));
   $("block_cc").addEventListener("keydown", e => { if (e.key === "Enter") $("block_cc").blur(); });

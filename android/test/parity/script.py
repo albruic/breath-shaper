@@ -17,6 +17,7 @@ for _ in range(int(sys.argv[2])):
             "attack_ms": lambda: r.choice([0, 0, 5, 12, 30, 300]),
             "out_channel": lambda: r.choice([0, 0, 0, 1, 2, 16, 40]), "block_program": lambda: r.random() < .5,
             "block_bend": lambda: r.random() < .3, "block_aftertouch": lambda: r.random() < .3,
+            "block_notes": lambda: r.random() < .3, "keep_from": lambda: r.choice([-1, -9, 61, 64, 65, 200]), "keep_to": lambda: r.choice([-1, 60, 63, 66, 127]),
             "block_cc": lambda: r.choice(["", "", "1", "64, 1", " 7 ; 60-70,3", "70 \u2013 66 0", "100-200", "1 2 3 5,6 119 120 123", "abc 1234"])}.items():
             if r.random() < 0.35: s[key] = make()
         print("S", json.dumps(s))
@@ -24,7 +25,7 @@ for _ in range(int(sys.argv[2])):
     elif k < 0.72: print("M %x %x %x" % (0x90 | i(0, 1), i(60, 66), r.choice([0, i(1, 127), i(1, 127)])))
     elif k < 0.80: print("M %x %x %x" % (0x80 | i(0, 1), i(60, 66), i(0, 127)))
     elif k < 0.82: print("M %x %x %x" % (r.choice([0xB0, 0xE0, 0xA0, 0xB5]), i(0, 127), i(0, 127)))
-    elif k < 0.84: print("M", r.choice(["b0 1 %x" % i(0, 127), "b0 40 7f", "b0 40 0", "b3 40 7f", "e0 0 40", "b0 0 1", "b0 20 1", "b0 7b 0"]))
+    elif k < 0.84: print("M", r.choice(["b0 1 %x" % i(0, 127), "b0 40 7f", "b0 40 0", "b3 40 7f", "e0 0 40", "b0 0 1", "b0 20 1", "b0 7b 0", "a0 3e 9"]))
     elif k < 0.86: print("M %x %x" % (r.choice([0xC0, 0xD0]), i(0, 127)))
     elif k < 0.87: print("M", r.choice(["f8", "fe", "f2 10 20", "f3 5"]))
     else: print("T", r.choice([0.002, 0.0021, 0.01]))

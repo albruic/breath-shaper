@@ -189,6 +189,9 @@ final class Hub {
         s.block_bend = j.optBoolean("block_bend", s.block_bend);
         s.block_aftertouch = j.optBoolean("block_aftertouch", s.block_aftertouch);
         s.block_cc = j.optString("block_cc", s.block_cc);
+        s.block_notes = j.optBoolean("block_notes", s.block_notes);
+        s.keep_from = j.optInt("keep_from", s.keep_from);
+        s.keep_to = j.optInt("keep_to", s.keep_to);
         JSONArray presets = j.optJSONArray("presets");
         if (presets != null) s.presets = presets.toString();
     }
@@ -210,7 +213,8 @@ final class Hub {
                         .put("vel_max", s.vel_max).put("vel_curve", s.vel_curve)
                         .put("out_channel", s.out_channel).put("block_program", s.block_program)
                         .put("block_bend", s.block_bend).put("block_aftertouch", s.block_aftertouch)
-                        .put("block_cc", s.block_cc)
+                        .put("block_cc", s.block_cc).put("block_notes", s.block_notes)
+                        .put("keep_from", s.keep_from).put("keep_to", s.keep_to)
                         .put("presets", new JSONArray(s.presets));
             } catch (JSONException e) {
                 throw new IllegalStateException(e);
@@ -280,6 +284,7 @@ final class Hub {
         Engine.Monitor m = proc.monitor();
         return new JSONObject().put("in", m.breathIn).put("out", m.breathOut)
                 .put("vel_in", m.velIn).put("vel_out", m.velOut).put("notes", m.notes)
+                .put("note", new JSONArray().put(m.note[0]).put(m.note[1]))
                 .put("other", new JSONArray().put(m.other[0]).put(m.other[1]).put(m.other[2]).put(m.other[3]));
     }
 

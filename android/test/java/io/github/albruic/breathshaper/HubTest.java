@@ -277,6 +277,26 @@ public class HubTest {
         check(hub.monitor().getJSONArray("other").getInt(1) == 74 && hub.settingsJson().getString("block_cc").equals("64, 70-72"), "shown and saved");
         set("{\"out_channel\":0,\"block_program\":false,\"block_cc\":\"\"}");
 
+        test("only the breath, then only some notes");
+        cl.play(0x90, 64, 100);
+        Thread.sleep(30);
+        heard.clear();
+        set("{\"block_notes\":true}");
+        Thread.sleep(30);
+        check(heard.toString().contains("804000"), "the note that was sounding ends");
+        heard.clear();
+        cl.play(0x80, 64, 0); cl.play(0x90, 60, 90); cl.play(0xB0, 2, 77); cl.play(0x80, 60, 0);
+        Thread.sleep(40);
+        check(heard.toString().equals("[b0024d]"), "breath only");
+        set("{\"keep_from\":72,\"keep_to\":60}");
+        heard.clear();
+        cl.play(0x90, 59, 127); cl.play(0x90, 60, 127); cl.play(0x80, 60, 0); cl.play(0x80, 59, 0); cl.play(0x90, 73, 127);
+        Thread.sleep(40);
+        check(heard.toString().equals("[903c7f, 803c00]"), "60 to 72 only");
+        check(hub.settingsJson().getInt("keep_from") == 60 && hub.monitor().getJSONArray("note").getInt(1) == 1, "shown and saved");
+        set("{\"block_notes\":false,\"keep_from\":-1}");
+        cl.play(0x80, 73, 0);
+
         test("the synth app leaves and returns");
         synthLeaves();
         check(hub.state().getInt("clients") == 0 && hub.isRunning(), "still running");

@@ -38,6 +38,9 @@ type Settings struct {
 	BlockBend       bool   `json:"block_bend"`
 	BlockAftertouch bool   `json:"block_aftertouch"`
 	BlockCC         string `json:"block_cc"` // "1, 64, 102-119"
+	BlockNotes      bool   `json:"block_notes"`
+	KeepFrom        int    `json:"keep_from"` // these notes pass even so; -1 = none
+	KeepTo          int    `json:"keep_to"`
 
 	Presets json.RawMessage `json:"presets,omitempty"` // [{name, values}], used by the window only
 }
@@ -47,7 +50,7 @@ func DefaultSettings() Settings {
 		BreathCCIn: 2, BreathCCOut: 2,
 		InMin: 0, InMax: 127, OutMin: 0, OutMax: 127,
 		Curve: 1.0, VelMode: "curve", VelFixed: 100, VelMin: 1, VelMax: 127, VelCurve: 1.0,
-		Lang: "",
+		Lang: "", KeepFrom: -1, KeepTo: -1,
 	}
 }
 
@@ -83,6 +86,14 @@ func (s *Settings) Sanitize() {
 	s.AttackMs = clampi(s.AttackMs, 0, 200)
 	s.OutChannel = clampi(s.OutChannel, 0, 16)
 	s.BlockCC = formatCCs(parseCCs(s.BlockCC))
+	s.KeepFrom, s.KeepTo = clampi(s.KeepFrom, -1, 127), clampi(s.KeepTo, -1, 127)
+	if s.KeepFrom < 0 {
+		s.KeepTo = -1
+	} else if s.KeepTo < 0 {
+		s.KeepTo = s.KeepFrom
+	} else if s.KeepTo < s.KeepFrom {
+		s.KeepFrom, s.KeepTo = s.KeepTo, s.KeepFrom
+	}
 }
 
 var ccRange = regexp.MustCompile(`([0-9]{1,3})(?:\s*[-–]\s*([0-9]{1,3}))?`)
@@ -128,6 +139,12 @@ type outFilter struct {
 	channel                   int
 	program, bend, aftertouch bool
 	cc                        [120]bool
+	notes                     bool
+	keepFrom, keepTo          int
+}
+
+func (f *outFilter) note(n int) bool {
+	return f.notes && (n < f.keepFrom || n > f.keepTo || f.keepFrom < 0)
 }
 
 // heldCCs are the controllers that would stay stuck if they were blocked while in use:
@@ -179,6 +196,7 @@ type Monitor struct {
 	VelOut    int `json:"vel_out"`
 	Notes     int `json:"notes"`
 
+	Note  [2]int `json:"note"`  // last note received (-1: none yet), blocked
 	Other [4]int `json:"other"` // last message that is neither a note nor the breath: status, 2 values, blocked
 }
 
@@ -213,6 +231,7 @@ type Processor struct {
 
 func NewProcessor(s Settings) *Processor {
 	p := &Processor{S: s, lastSent: map[sentKey]int{}, playing: map[[2]byte]bool{}}
+	p.mon.Note[0] = -1
 	p.updateFilter()
 	return p
 }
@@ -241,15 +260,16 @@ func (p *Processor) send(b []byte) {
 // notes and controllers on the old channel, a bend that is now blocked...
 func (p *Processor) updateFilter() {
 	s := &p.S
-	next := outFilter{s.OutChannel, s.BlockProgram, s.BlockBend, s.BlockAftertouch, parseCCs(s.BlockCC)}
+	next := outFilter{s.OutChannel, s.BlockProgram, s.BlockBend, s.BlockAftertouch, parseCCs(s.BlockCC), s.BlockNotes, s.KeepFrom, s.KeepTo}
 	if next == p.filter {
 		return
 	}
 	moved := next.channel != p.filter.channel
 	for ch := 0; ch < 16; ch++ {
-		for n := 0; moved && n < 128; n++ {
-			if p.playing[[2]byte{byte(ch), byte(n)}] {
+		for n := 0; n < 128; n++ {
+			if k := [2]byte{byte(ch), byte(n)}; p.playing[k] && (moved || next.note(n)) {
 				p.send([]byte{byte(0x80 | ch), byte(n), 0})
+				delete(p.playing, k)
 			}
 		}
 		if p.bent[ch] && (moved || next.bend) {
@@ -267,9 +287,8 @@ func (p *Processor) updateFilter() {
 			}
 		}
 	}
-	if moved {
+	if moved || next.notes {
 		p.pending = nil
-		p.playing = map[[2]byte]bool{}
 	}
 	p.filter = next
 	p.lastSent = map[sentKey]int{}
@@ -280,7 +299,7 @@ func (p *Processor) blocked(kind, ch, d1, d2 int) bool {
 	f, b := &p.filter, false
 	switch kind {
 	case 0xA0, 0xD0:
-		b = f.aftertouch
+		b = f.aftertouch || kind == 0xA0 && f.note(d1)
 	case 0xB0:
 		b = d1 < 120 && (f.cc[d1] || f.program && (d1 == 0 || d1 == 32)) // 0 and 32: bank
 	case 0xC0:
@@ -377,6 +396,11 @@ func (p *Processor) Handle(msg []byte) {
 		return
 	}
 	if kind == 0x90 && d2 > 0 {
+		p.mon.Note = [2]int{d1, 0}
+		if p.filter.note(d1) {
+			p.mon.Note[1] = 1
+			return
+		}
 		if p.mustWait(d2) {
 			p.pending = append(p.pending, [3]byte{msg[0], msg[1], msg[2]})
 			p.fullBreath()
@@ -386,6 +410,9 @@ func (p *Processor) Handle(msg []byte) {
 		return
 	}
 	if kind == 0x80 || kind == 0x90 {
+		if p.filter.note(d1) {
+			return
+		}
 		key := [2]byte{byte(ch), byte(d1)}
 		if !p.dropPending(key) && !p.playing[key] && p.S.AttackMs > 0 && p.haveBreath {
 			return // this note never started
