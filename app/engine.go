@@ -70,6 +70,9 @@ func (s *Settings) Sanitize() {
 	s.AttackMs = clampi(s.AttackMs, 0, 200)
 }
 
+// silenceMs without any note makes the next one the first of a phrase.
+const silenceMs = 10
+
 // gate is the breath from which a note may start when the attack wait is on: a little above
 // what counts as silence, so that the last flutter of a phrase does not play a note.
 func (s *Settings) gate() int { return clampi(s.InMin+12, 1, 127) }
@@ -129,8 +132,10 @@ type Processor struct {
 	// just started, with an almost random velocity. The note is held back until the breath has
 	// been above the gate for AttackMs, then gets the velocity of the real attack.
 	pending [][3]byte
+	level   int     // the breath as far as we know: breath messages can be late, see handleBreath
 	openMs  float64 // time since the breath went above the gate
 	peak    int     // highest breath since then
+	idleMs  float64 // time since the last note ended, up to silenceMs
 	playing map[[2]byte]bool
 }
 
@@ -202,11 +207,15 @@ func (p *Processor) Handle(msg []byte) {
 	kind, ch := status&0xF0, status&0x0F
 	d1, d2 := int(msg[1]), int(msg[2])
 	if kind == 0xB0 && d1 == p.S.BreathCCIn {
-		if g := p.S.gate(); d2 < g || p.rawBreath < g {
-			p.openMs, p.peak = 0, 0
+		g := p.S.gate()
+		if d2 < g {
+			p.level, p.openMs, p.peak = d2, 0, 0
+		} else if p.level >= g {
+			p.level, p.peak = d2, max(p.peak, d2)
+		} else if d2 > p.rawBreath { // a lower value would be a late one, from a breath that stops
+			p.level, p.openMs, p.peak = d2, 0, d2
 		}
 		p.rawBreath, p.channel, p.haveBreath = d2, ch, true
-		p.peak = max(p.peak, d2)
 		p.mon.BreathIn = d2
 		if p.S.SmoothingMs <= 0 {
 			p.current = p.target()
@@ -215,7 +224,7 @@ func (p *Processor) Handle(msg []byte) {
 		return
 	}
 	if kind == 0x90 && d2 > 0 {
-		if p.S.AttackMs > 0 && p.haveBreath && (p.rawBreath < p.S.gate() || p.openMs < float64(p.S.AttackMs)) {
+		if p.mustWait(d2) {
 			p.pending = append(p.pending, [3]byte{msg[0], msg[1], msg[2]})
 			return
 		}
@@ -231,14 +240,36 @@ func (p *Processor) Handle(msg []byte) {
 	}
 	if kind == 0xB0 && d1 >= 120 { // all sound off, all notes off...
 		p.pending = nil
+		p.playing = map[[2]byte]bool{}
 	}
 	p.send(msg)
+}
+
+// mustWait tells whether a new note is held back. The velocity of a wind controller is its breath
+// at this very moment, so it also tells what the latest breath message does not say yet.
+func (p *Processor) mustWait(vel int) bool {
+	if p.S.AttackMs <= 0 || !p.haveBreath {
+		return false
+	}
+	g := p.S.gate()
+	if vel < g {
+		if p.level >= g && p.openMs < float64(p.S.AttackMs) {
+			return true // the attack is under way
+		}
+		p.level, p.openMs, p.peak = vel, 0, 0
+		return true
+	}
+	if p.level < g || (len(p.playing) == 0 && p.idleMs >= silenceMs && p.openMs >= float64(p.S.AttackMs)) {
+		p.level, p.openMs, p.peak = vel, 0, vel
+	}
+	return p.openMs < float64(p.S.AttackMs)
 }
 
 func (p *Processor) noteOn(status, note byte, velIn, velOut int) {
 	p.mon.VelIn, p.mon.VelOut = velIn, velOut
 	p.mon.Notes++
 	p.playing[[2]byte{status & 0x0F, note}] = true
+	p.idleMs = 0
 	p.send([]byte{status, note, byte(velOut)})
 }
 
@@ -257,7 +288,7 @@ func (p *Processor) dropPending(key [2]byte) bool {
 		if n[0]&0x0F != key[0] || n[1] != key[1] {
 			continue
 		}
-		if len(p.pending) == 1 && p.rawBreath >= p.S.gate() {
+		if len(p.pending) == 1 && p.level >= p.S.gate() {
 			p.flushPending()
 			return true
 		}
@@ -301,7 +332,13 @@ func (p *Processor) Step(dt float64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.smoothStep(dt)
-	if p.S.AttackMs <= 0 || !p.haveBreath || p.rawBreath < p.S.gate() || p.openMs >= float64(p.S.AttackMs) {
+	if p.S.AttackMs <= 0 || !p.haveBreath {
+		return
+	}
+	if len(p.playing) == 0 && p.idleMs < silenceMs {
+		p.idleMs += dt * 1000
+	}
+	if p.level < p.S.gate() || p.openMs >= float64(p.S.AttackMs) {
 		return
 	}
 	p.openMs += dt * 1000

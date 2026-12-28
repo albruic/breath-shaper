@@ -51,6 +51,9 @@ final class Engine {
         }
     }
 
+    /** This long without any note makes the next one the first of a phrase. */
+    private static final double SILENCE_MS = 10;
+
     interface Out {
         void send(byte[] msg);
     }
@@ -121,8 +124,10 @@ final class Engine {
         // only just started, with an almost random velocity. The note is held back until the breath
         // has been above the gate for attack_ms, then gets the velocity of the real attack.
         private final List<byte[]> pending = new ArrayList<byte[]>();
+        private int level; // the breath as far as we know: breath messages can be late
         private double openMs; // time since the breath went above the gate
         private int peak; // highest breath since then
+        private double idleMs; // time since the last note ended, up to SILENCE_MS
         private final Set<Integer> playing = new HashSet<Integer>(); // channel << 8 | note
 
         Processor(Settings s) {
@@ -189,13 +194,15 @@ final class Engine {
             int kind = status & 0xF0, d1 = msg[1] & 0xFF, d2 = msg[2] & 0xFF;
             if (kind == 0xB0 && d1 == s.breath_cc_in) {
                 int g = s.gate();
-                if (d2 < g || rawBreath < g) {
-                    openMs = 0;
-                    peak = 0;
-                    if (d2 >= g) wakeSmoothing();
+                if (d2 < g) {
+                    setLevel(d2, 0);
+                } else if (level >= g) {
+                    level = d2;
+                    peak = Math.max(peak, d2);
+                } else if (d2 > rawBreath) { // a lower value would be a late one, from a breath that stops
+                    setLevel(d2, d2);
                 }
                 rawBreath = d2;
-                peak = Math.max(peak, d2);
                 channel = status & 0x0F;
                 haveBreath = true;
                 mon.breathIn = d2;
@@ -208,7 +215,7 @@ final class Engine {
                 return;
             }
             if (kind == 0x90 && d2 > 0) {
-                if (s.attack_ms > 0 && haveBreath && (rawBreath < s.gate() || openMs < s.attack_ms)) {
+                if (mustWait(d2)) {
                     pending.add(new byte[] {msg[0], msg[1], msg[2]});
                     return;
                 }
@@ -221,9 +228,37 @@ final class Engine {
                     return; // this note never started
                 }
                 playing.remove(key);
+                wakeSmoothing(); // measures the silence
             }
-            if (kind == 0xB0 && d1 >= 120) pending.clear(); // all sound off, all notes off...
+            if (kind == 0xB0 && d1 >= 120) { // all sound off, all notes off...
+                pending.clear();
+                playing.clear();
+            }
             send(msg);
+        }
+
+        /** The breath has just passed the gate, or fallen below it. */
+        private void setLevel(int newLevel, int newPeak) {
+            level = newLevel;
+            openMs = 0;
+            peak = newPeak;
+            if (newPeak > 0) wakeSmoothing();
+        }
+
+        /** Tells whether a new note is held back. The velocity of a wind controller is its breath
+         * at this very moment, so it also tells what the latest breath message does not say yet. */
+        private boolean mustWait(int vel) {
+            if (s.attack_ms <= 0 || !haveBreath) return false;
+            int g = s.gate();
+            if (vel < g) {
+                if (level >= g && openMs < s.attack_ms) return true; // the attack is under way
+                setLevel(vel, 0);
+                return true;
+            }
+            if (level < g || (playing.isEmpty() && idleMs >= SILENCE_MS && openMs >= s.attack_ms)) {
+                setLevel(vel, vel);
+            }
+            return openMs < s.attack_ms;
         }
 
         private void noteOn(byte status, byte note, int velIn, int velOut) {
@@ -231,6 +266,7 @@ final class Engine {
             mon.velOut = velOut;
             mon.notes++;
             playing.add((status & 0x0F) << 8 | note & 0xFF);
+            idleMs = 0;
             send(status, note, (byte) velOut);
         }
 
@@ -249,7 +285,7 @@ final class Engine {
             for (int i = 0; i < pending.size(); i++) {
                 byte[] n = pending.get(i);
                 if (((n[0] & 0x0F) << 8 | n[1] & 0xFF) != key) continue;
-                if (pending.size() == 1 && rawBreath >= s.gate()) {
+                if (pending.size() == 1 && level >= s.gate()) {
                     flushPending();
                     return true;
                 }
@@ -280,13 +316,18 @@ final class Engine {
         /** Does what depends on time: smoothing, then the attack wait. dt in seconds. */
         synchronized void step(double dt) {
             smoothStep(dt);
+            if (silenceRunning()) idleMs += dt * 1000;
             if (!attackRunning()) return;
             openMs += dt * 1000;
             if (openMs >= s.attack_ms) flushPending();
         }
 
         private boolean attackRunning() {
-            return s.attack_ms > 0 && haveBreath && rawBreath >= s.gate() && openMs < s.attack_ms;
+            return s.attack_ms > 0 && haveBreath && level >= s.gate() && openMs < s.attack_ms;
+        }
+
+        private boolean silenceRunning() {
+            return s.attack_ms > 0 && haveBreath && playing.isEmpty() && idleMs < SILENCE_MS;
         }
 
         /** Moves the output toward the target (one-pole filter). */
@@ -301,7 +342,7 @@ final class Engine {
 
         /** Waits until step() has something to do, so that an idle phone does no work. */
         synchronized void awaitWork() throws InterruptedException {
-            while (!attackRunning()
+            while (!attackRunning() && !silenceRunning()
                     && (s.smoothing_ms <= 0 || !haveBreath || (!stale && current == target()))) wait();
         }
     }

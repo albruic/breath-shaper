@@ -198,3 +198,55 @@ func TestAttackWaitShortNote(t *testing.T) {
 		t.Fatalf("%v", r.msgs)
 	}
 }
+
+// Second recording: the last breath message of a phrase may still say 31 when the breath has
+// stopped. The small note that follows must not be played, and the next attack must wait.
+func TestAttackWaitLateBreath(t *testing.T) {
+	p, r := newP(func(s *Settings) { s.InMin = 4; s.AttackMs = 15 })
+	wait := func(ms int) {
+		for i := 0; i < ms; i += 2 {
+			p.Step(0.002)
+		}
+	}
+	ons := func() (v []int) {
+		for _, m := range r.msgs {
+			if m[0] == 0x90 {
+				v = append(v, int(m[2]))
+			}
+		}
+		return
+	}
+	phrase := func(first int, cc ...byte) {
+		p.Handle([]byte{0x90, 60, byte(first)})
+		for _, b := range cc {
+			p.Handle([]byte{0xB0, 2, b})
+			wait(6)
+		}
+		wait(200)
+	}
+	p.Handle([]byte{0xB0, 2, 2})
+	phrase(15, 60, 127, 127)
+	p.Handle([]byte{0xB0, 2, 31}) // last message
+	p.Handle([]byte{0x80, 60, 0})
+	p.Handle([]byte{0x90, 59, 1})
+	wait(60)
+	p.Handle([]byte{0x80, 59, 0})
+	wait(700)
+	phrase(69, 100, 126) // attack, while 31 was the last thing we heard
+	p.Handle([]byte{0xB0, 2, 36})
+	p.Handle([]byte{0x80, 60, 0})
+	p.Handle([]byte{0x90, 59, 10})
+	p.Handle([]byte{0xB0, 2, 20}) // late message, still falling
+	wait(60)
+	p.Handle([]byte{0x80, 59, 0})
+	wait(400)
+	phrase(22, 90, 125)
+	p.Handle([]byte{0x80, 60, 0})
+	p.Handle([]byte{0x90, 62, 124}) // tied
+	if v := ons(); len(v) != 4 || v[0] != 127 || v[1] != 126 || v[2] != 125 || v[3] != 124 {
+		t.Fatalf("%v", v)
+	}
+	if last := r.msgs[len(r.msgs)-1]; last[0] != 0x90 || last[1] != 62 {
+		t.Fatal("a tied note must not wait")
+	}
+}
