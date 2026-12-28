@@ -1,11 +1,14 @@
 package io.github.albruic.breathshaper;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Breath and velocity processing. This is a line-by-line port of app/engine.go: same settings,
@@ -25,6 +28,9 @@ final class Engine {
         boolean copy_cc11, copy_cc7, copy_aftertouch;
         int vel_fixed = 100, vel_min = 1, vel_max = 127;
         int attack_ms = 0; // 0 = off
+        int out_channel = 0; // 0 = same as the instrument, 1..16
+        boolean block_program, block_bend, block_aftertouch;
+        String block_cc = ""; // "1, 64, 102-119"
         String presets = "[]"; // [{name, values}], used by the window only
 
         /** Keeps every value in a valid range. */
@@ -43,6 +49,8 @@ final class Engine {
             vel_max = clamp(vel_max, 1, 127);
             vel_curve = clamp(vel_curve, 0.05, 8);
             attack_ms = clamp(attack_ms, 0, 200);
+            out_channel = clamp(out_channel, 0, 16);
+            block_cc = formatCCs(parseCCs(block_cc));
         }
 
         /** The breath from which a note may start when the attack wait is on: a little above
@@ -51,6 +59,40 @@ final class Engine {
             return clamp(in_min + 12, 1, 127);
         }
     }
+
+    private static final Pattern CC_RANGE = Pattern.compile("([0-9]{1,3})(?:\\s*[-\u2013]\\s*([0-9]{1,3}))?");
+
+    /** Reads "1, 64, 102-119". From 120 on they are not controllers but orders such as All Notes
+     * Off, which always pass. */
+    static boolean[] parseCCs(String text) {
+        boolean[] set = new boolean[120];
+        Matcher m = CC_RANGE.matcher(text);
+        while (m.find()) {
+            int a = Integer.parseInt(m.group(1));
+            int b = m.group(2) == null ? a : Integer.parseInt(m.group(2));
+            for (int n = Math.min(a, b); n <= Math.max(a, b) && n < 120; n++) set[n] = true;
+        }
+        return set;
+    }
+
+    static String formatCCs(boolean[] set) {
+        StringBuilder b = new StringBuilder();
+        for (int n = 0; n < 120; n++) {
+            if (!set[n]) continue;
+            int last = n;
+            while (last < 119 && set[last + 1]) last++;
+            if (b.length() > 0) b.append(", ");
+            b.append(n);
+            if (last < n + 2) continue;
+            b.append('-').append(last);
+            n = last;
+        }
+        return b.toString();
+    }
+
+    /** Controllers that would stay stuck if they were blocked while in use: modulation wheel and
+     * pedals. */
+    private static final int[] HELD_CCS = {1, 64, 65, 66, 67, 68, 69};
 
     /** This long without any note makes the next one the first of a phrase. */
     private static final double SILENCE_MS = 10;
@@ -108,6 +150,8 @@ final class Engine {
     /** What the window displays. */
     static final class Monitor {
         int breathIn, breathOut, velIn, velOut, notes;
+        /** Last message that is neither a note nor the breath: status, 2 values, blocked. */
+        int[] other = new int[4];
     }
 
     /** Transforms incoming MIDI messages. Thread-safe. */
@@ -131,9 +175,18 @@ final class Engine {
         private double idleMs; // time since the last note ended, up to SILENCE_MS
         private final Set<Integer> playing = new HashSet<Integer>(); // channel << 8 | note
 
+        // Output channel and filter as applied, with what the instrument has left in use, by its
+        // own channel
+        private int outChannel;
+        private boolean noProgram, noBend, noAftertouch;
+        private boolean[] noCC = new boolean[120];
+        private boolean[] bent = new boolean[16], pressed = new boolean[16];
+        private boolean[][] heldCC = new boolean[16][120];
+
         Processor(Settings s) {
             this.s = s;
             s.sanitize();
+            updateFilter();
         }
 
         synchronized void setOutput(Out o) {
@@ -141,6 +194,9 @@ final class Engine {
             lastSent.clear();
             pending.clear();
             playing.clear();
+            bent = new boolean[16];
+            pressed = new boolean[16];
+            heldCC = new boolean[16][120];
             wakeSmoothing();
         }
 
@@ -148,6 +204,7 @@ final class Engine {
         synchronized void settingsChanged() {
             s.sanitize();
             if (s.attack_ms <= 0) pending.clear();
+            updateFilter();
             if (haveBreath && s.smoothing_ms <= 0) {
                 current = target();
                 sendBreath();
@@ -173,11 +230,73 @@ final class Engine {
             m.velIn = mon.velIn;
             m.velOut = mon.velOut;
             m.notes = mon.notes;
+            m.other = mon.other.clone();
             return m;
         }
 
         private void send(byte... b) {
-            if (out != null) out.send(b);
+            if (out == null) return;
+            if (outChannel > 0 && (b[0] & 0xFF) < 0xF0) {
+                b = b.clone();
+                b[0] = (byte) (b[0] & 0xF0 | outChannel - 1);
+            }
+            out.send(b);
+        }
+
+        /** Applies new filter settings. Whatever they would leave stuck is released first: notes
+         * and controllers on the old channel, a bend that is now blocked... */
+        private void updateFilter() {
+            boolean[] cc = parseCCs(s.block_cc);
+            boolean moved = s.out_channel != outChannel;
+            if (!moved && s.block_program == noProgram && s.block_bend == noBend
+                    && s.block_aftertouch == noAftertouch && Arrays.equals(cc, noCC)) return;
+            for (int ch = 0; ch < 16; ch++) {
+                for (int n = 0; moved && n < 128; n++) {
+                    if (playing.contains(ch << 8 | n)) send((byte) (0x80 | ch), (byte) n, (byte) 0);
+                }
+                if (bent[ch] && (moved || s.block_bend)) {
+                    send((byte) (0xE0 | ch), (byte) 0, (byte) 0x40);
+                    bent[ch] = false;
+                }
+                if (pressed[ch] && (moved || s.block_aftertouch)) {
+                    send((byte) (0xD0 | ch), (byte) 0);
+                    pressed[ch] = false;
+                }
+                for (int n : HELD_CCS) {
+                    if (heldCC[ch][n] && (moved || cc[n])) {
+                        send((byte) (0xB0 | ch), (byte) n, (byte) 0);
+                        heldCC[ch][n] = false;
+                    }
+                }
+            }
+            if (moved) {
+                pending.clear();
+                playing.clear();
+            }
+            outChannel = s.out_channel;
+            noProgram = s.block_program;
+            noBend = s.block_bend;
+            noAftertouch = s.block_aftertouch;
+            noCC = cc;
+            lastSent.clear();
+        }
+
+        /** Filters what is neither a note nor the breath. */
+        private boolean blocked(int kind, int ch, int d1, int d2) {
+            boolean b;
+            switch (kind) {
+                case 0xA0: case 0xD0: b = noAftertouch; break;
+                case 0xB0: b = d1 < 120 && (noCC[d1] || noProgram && (d1 == 0 || d1 == 32)); break; // 0 and 32: bank
+                case 0xC0: b = noProgram; break;
+                case 0xE0: b = noBend; break;
+                default: return false;
+            }
+            mon.other = new int[] {kind | ch, d1, d2, b ? 1 : 0};
+            if (b) return true;
+            if (kind == 0xE0) bent[ch] = d1 != 0 || d2 != 0x40;
+            else if (kind == 0xD0) pressed[ch] = d1 > 0;
+            else if (kind == 0xB0 && d1 < 120) heldCC[ch][d1] = d2 > 0;
+            return false;
         }
 
         private double target() {
@@ -188,11 +307,11 @@ final class Engine {
         synchronized void handle(byte[] msg) {
             if (msg.length == 0) return;
             int status = msg[0] & 0xFF;
-            if (status >= 0xF0 || msg.length < 3) {
+            if (status >= 0xF0 || msg.length < 2) {
                 send(msg);
                 return;
             }
-            int kind = status & 0xF0, d1 = msg[1] & 0xFF, d2 = msg[2] & 0xFF;
+            int kind = status & 0xF0, d1 = msg[1] & 0xFF, d2 = msg.length > 2 ? msg[2] & 0xFF : 0;
             if (kind == 0xB0 && d1 == s.breath_cc_in) {
                 int g = s.gate();
                 if (d2 < g) {
@@ -233,6 +352,7 @@ final class Engine {
                 playing.remove(key);
                 wakeSmoothing(); // measures the silence
             }
+            if (blocked(kind, status & 0x0F, d1, d2)) return;
             if (kind == 0xB0 && d1 >= 120) { // all sound off, all notes off...
                 pending.clear();
                 playing.clear();
@@ -318,12 +438,13 @@ final class Engine {
         }
 
         private void sendOnce(int kind, int num, int v) {
-            int key = (kind | channel) << 8 | num;
+            int ch = outChannel > 0 ? outChannel - 1 : channel;
+            int key = (kind | ch) << 8 | num;
             Integer last = lastSent.get(key);
             if (last != null && last == v) return;
             lastSent.put(key, v);
-            if (kind == 0xB0) send((byte) (kind | channel), (byte) num, (byte) v);
-            else send((byte) (kind | channel), (byte) v);
+            if (kind == 0xB0) send((byte) (kind | ch), (byte) num, (byte) v);
+            else send((byte) (kind | ch), (byte) v);
         }
 
         /** Does what depends on time: smoothing, then the attack wait. dt in seconds. */

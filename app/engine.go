@@ -2,7 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
+	"regexp"
+	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -28,6 +32,12 @@ type Settings struct {
 	VelCurve       float64 `json:"vel_curve"`
 	AttackMs       int     `json:"attack_ms"` // 0 = off
 	Lang           string  `json:"lang"`
+
+	OutChannel      int    `json:"out_channel"` // 0 = same as the instrument, 1..16
+	BlockProgram    bool   `json:"block_program"`
+	BlockBend       bool   `json:"block_bend"`
+	BlockAftertouch bool   `json:"block_aftertouch"`
+	BlockCC         string `json:"block_cc"` // "1, 64, 102-119"
 
 	Presets json.RawMessage `json:"presets,omitempty"` // [{name, values}], used by the window only
 }
@@ -71,7 +81,58 @@ func (s *Settings) Sanitize() {
 	s.VelMax = clampi(s.VelMax, 1, 127)
 	s.VelCurve = clampf(s.VelCurve, 0.05, 8)
 	s.AttackMs = clampi(s.AttackMs, 0, 200)
+	s.OutChannel = clampi(s.OutChannel, 0, 16)
+	s.BlockCC = formatCCs(parseCCs(s.BlockCC))
 }
+
+var ccRange = regexp.MustCompile(`([0-9]{1,3})(?:\s*[-–]\s*([0-9]{1,3}))?`)
+
+// parseCCs reads "1, 64, 102-119". From 120 on they are not controllers but orders such as All
+// Notes Off, which always pass.
+func parseCCs(text string) (set [120]bool) {
+	for _, m := range ccRange.FindAllStringSubmatch(text, -1) {
+		a, _ := strconv.Atoi(m[1])
+		b := a
+		if m[2] != "" {
+			b, _ = strconv.Atoi(m[2])
+		}
+		for n := min(a, b); n <= max(a, b) && n < 120; n++ {
+			set[n] = true
+		}
+	}
+	return
+}
+
+func formatCCs(set [120]bool) string {
+	var parts []string
+	for n := 0; n < 120; n++ {
+		if !set[n] {
+			continue
+		}
+		last := n
+		for last < 119 && set[last+1] {
+			last++
+		}
+		if last < n+2 {
+			parts = append(parts, strconv.Itoa(n))
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("%d-%d", n, last))
+		n = last
+	}
+	return strings.Join(parts, ", ")
+}
+
+// outFilter is the output channel and what does not go through, ready for use.
+type outFilter struct {
+	channel                   int
+	program, bend, aftertouch bool
+	cc                        [120]bool
+}
+
+// heldCCs are the controllers that would stay stuck if they were blocked while in use:
+// modulation wheel and pedals.
+var heldCCs = [...]int{1, 64, 65, 66, 67, 68, 69}
 
 // silenceMs without any note makes the next one the first of a phrase.
 const silenceMs = 10
@@ -117,6 +178,8 @@ type Monitor struct {
 	VelIn     int `json:"vel_in"`
 	VelOut    int `json:"vel_out"`
 	Notes     int `json:"notes"`
+
+	Other [4]int `json:"other"` // last message that is neither a note nor the breath: status, 2 values, blocked
 }
 
 // Processor transforms incoming MIDI messages. All fields are guarded by mu.
@@ -140,10 +203,18 @@ type Processor struct {
 	peak    int     // highest breath since then
 	idleMs  float64 // time since the last note ended, up to silenceMs
 	playing map[[2]byte]bool
+
+	// Output channel and filter, with what the instrument has left in use, by its own channel
+	filter  outFilter
+	bent    [16]bool
+	pressed [16]bool
+	heldCC  [16][120]bool
 }
 
 func NewProcessor(s Settings) *Processor {
-	return &Processor{S: s, lastSent: map[sentKey]int{}, playing: map[[2]byte]bool{}}
+	p := &Processor{S: s, lastSent: map[sentKey]int{}, playing: map[[2]byte]bool{}}
+	p.updateFilter()
+	return p
 }
 
 func (p *Processor) SetOutput(f func([]byte)) {
@@ -152,13 +223,87 @@ func (p *Processor) SetOutput(f func([]byte)) {
 	p.lastSent = map[sentKey]int{}
 	p.pending = nil
 	p.playing = map[[2]byte]bool{}
+	p.bent, p.pressed, p.heldCC = [16]bool{}, [16]bool{}, [16][120]bool{}
 	p.mu.Unlock()
 }
 
 func (p *Processor) send(b []byte) {
-	if p.out != nil {
-		p.out(b)
+	if p.out == nil {
+		return
 	}
+	if p.filter.channel > 0 && b[0] < 0xF0 {
+		b = append([]byte{b[0]&0xF0 | byte(p.filter.channel-1)}, b[1:]...)
+	}
+	p.out(b)
+}
+
+// updateFilter applies new filter settings. Whatever they would leave stuck is released first:
+// notes and controllers on the old channel, a bend that is now blocked...
+func (p *Processor) updateFilter() {
+	s := &p.S
+	next := outFilter{s.OutChannel, s.BlockProgram, s.BlockBend, s.BlockAftertouch, parseCCs(s.BlockCC)}
+	if next == p.filter {
+		return
+	}
+	moved := next.channel != p.filter.channel
+	for ch := 0; ch < 16; ch++ {
+		for n := 0; moved && n < 128; n++ {
+			if p.playing[[2]byte{byte(ch), byte(n)}] {
+				p.send([]byte{byte(0x80 | ch), byte(n), 0})
+			}
+		}
+		if p.bent[ch] && (moved || next.bend) {
+			p.send([]byte{byte(0xE0 | ch), 0, 0x40})
+			p.bent[ch] = false
+		}
+		if p.pressed[ch] && (moved || next.aftertouch) {
+			p.send([]byte{byte(0xD0 | ch), 0})
+			p.pressed[ch] = false
+		}
+		for _, n := range heldCCs {
+			if p.heldCC[ch][n] && (moved || next.cc[n]) {
+				p.send([]byte{byte(0xB0 | ch), byte(n), 0})
+				p.heldCC[ch][n] = false
+			}
+		}
+	}
+	if moved {
+		p.pending = nil
+		p.playing = map[[2]byte]bool{}
+	}
+	p.filter = next
+	p.lastSent = map[sentKey]int{}
+}
+
+// blocked filters what is neither a note nor the breath.
+func (p *Processor) blocked(kind, ch, d1, d2 int) bool {
+	f, b := &p.filter, false
+	switch kind {
+	case 0xA0, 0xD0:
+		b = f.aftertouch
+	case 0xB0:
+		b = d1 < 120 && (f.cc[d1] || f.program && (d1 == 0 || d1 == 32)) // 0 and 32: bank
+	case 0xC0:
+		b = f.program
+	case 0xE0:
+		b = f.bend
+	default:
+		return false
+	}
+	p.mon.Other = [4]int{kind | ch, d1, d2, 0}
+	if b {
+		p.mon.Other[3] = 1
+		return true
+	}
+	switch {
+	case kind == 0xE0:
+		p.bent[ch] = d1 != 0 || d2 != 0x40
+	case kind == 0xD0:
+		p.pressed[ch] = d1 > 0
+	case kind == 0xB0 && d1 < 120:
+		p.heldCC[ch][d1] = d2 > 0
+	}
+	return false
 }
 
 func (p *Processor) Settings() Settings {
@@ -177,6 +322,7 @@ func (p *Processor) Update(fn func(*Settings)) Settings {
 	if p.S.AttackMs <= 0 {
 		p.pending = nil
 	}
+	p.updateFilter()
 	if p.haveBreath && p.S.SmoothingMs <= 0 {
 		p.current = p.target()
 		p.sendBreath()
@@ -203,12 +349,15 @@ func (p *Processor) Handle(msg []byte) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	status := int(msg[0])
-	if status >= 0xF0 || len(msg) < 3 {
+	if status >= 0xF0 || len(msg) < 2 {
 		p.send(msg)
 		return
 	}
 	kind, ch := status&0xF0, status&0x0F
-	d1, d2 := int(msg[1]), int(msg[2])
+	d1, d2 := int(msg[1]), 0
+	if len(msg) > 2 {
+		d2 = int(msg[2])
+	}
 	if kind == 0xB0 && d1 == p.S.BreathCCIn {
 		g := p.S.gate()
 		if d2 < g {
@@ -242,6 +391,9 @@ func (p *Processor) Handle(msg []byte) {
 			return // this note never started
 		}
 		delete(p.playing, key)
+	}
+	if p.blocked(kind, ch, d1, d2) {
+		return
 	}
 	if kind == 0xB0 && d1 >= 120 { // all sound off, all notes off...
 		p.pending = nil
@@ -319,6 +471,9 @@ func (p *Processor) dropPending(key [2]byte) bool {
 func (p *Processor) sendBreath() {
 	v := clampi(int(math.Round(p.current)), 0, 127)
 	ch := p.channel
+	if p.filter.channel > 0 {
+		ch = p.filter.channel - 1
+	}
 	type o struct{ kind, num int }
 	outs := []o{{0xB0, p.S.BreathCCOut}}
 	if p.S.CopyCC11 {

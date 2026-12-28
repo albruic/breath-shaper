@@ -34,7 +34,8 @@ public class Parity {
                 p.step(Double.parseDouble(arg));
             }
             Engine.Monitor m = p.monitor();
-            out.append("= " + m.breathIn + " " + m.breathOut + " " + m.velIn + " " + m.velOut + " " + m.notes + "\n");
+            out.append("= " + m.breathIn + " " + m.breathOut + " " + m.velIn + " " + m.velOut + " " + m.notes + " "
+                    + java.util.Arrays.toString(m.other).replace(",", "") + " " + p.s.block_cc + "\n");
         }
         System.out.print(out);
     }

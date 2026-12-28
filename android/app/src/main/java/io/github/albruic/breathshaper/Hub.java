@@ -184,6 +184,11 @@ final class Hub {
         s.vel_min = j.optInt("vel_min", s.vel_min);
         s.vel_max = j.optInt("vel_max", s.vel_max);
         s.vel_curve = j.optDouble("vel_curve", s.vel_curve);
+        s.out_channel = j.optInt("out_channel", s.out_channel);
+        s.block_program = j.optBoolean("block_program", s.block_program);
+        s.block_bend = j.optBoolean("block_bend", s.block_bend);
+        s.block_aftertouch = j.optBoolean("block_aftertouch", s.block_aftertouch);
+        s.block_cc = j.optString("block_cc", s.block_cc);
         JSONArray presets = j.optJSONArray("presets");
         if (presets != null) s.presets = presets.toString();
     }
@@ -203,6 +208,9 @@ final class Hub {
                         .put("copy_aftertouch", s.copy_aftertouch)
                         .put("vel_fixed", s.vel_fixed).put("vel_min", s.vel_min)
                         .put("vel_max", s.vel_max).put("vel_curve", s.vel_curve)
+                        .put("out_channel", s.out_channel).put("block_program", s.block_program)
+                        .put("block_bend", s.block_bend).put("block_aftertouch", s.block_aftertouch)
+                        .put("block_cc", s.block_cc)
                         .put("presets", new JSONArray(s.presets));
             } catch (JSONException e) {
                 throw new IllegalStateException(e);
@@ -271,7 +279,8 @@ final class Hub {
     JSONObject monitor() throws JSONException {
         Engine.Monitor m = proc.monitor();
         return new JSONObject().put("in", m.breathIn).put("out", m.breathOut)
-                .put("vel_in", m.velIn).put("vel_out", m.velOut).put("notes", m.notes);
+                .put("vel_in", m.velIn).put("vel_out", m.velOut).put("notes", m.notes)
+                .put("other", new JSONArray().put(m.other[0]).put(m.other[1]).put(m.other[2]).put(m.other[3]));
     }
 
     private static JSONArray names(List<Endpoint> list) {

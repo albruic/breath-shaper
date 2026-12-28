@@ -68,6 +68,12 @@
   .q.open { color: #fff; background: var(--accent); border-color: var(--accent); }
   .tip { font-size: 13px; color: #555; background: #faf6f1; border-left: 3px solid var(--accent);
          border-radius: 0 6px 6px 0; padding: 6px 10px; margin: 2px 0 8px; }
+  .outf { display: flex; flex-wrap: wrap; gap: 4px 40px; align-items: flex-start; }
+  .outf > div { flex: 1 1 280px; min-width: 0; }
+  .outf label { cursor: help; } .outf select, .outf input[type=text] { font: inherit; padding: 5px 8px; border: 1px solid #c9c5bc; border-radius: 6px; background: #fff; margin-left: 6px; }
+  .outf input[type=text] { width: 140px; min-width: 0; } .outf select { max-width: 210px; }
+  .outf .row1 { display: flex; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+  .big .outf input[type=text] { font-size: 16px; padding: 8px 10px; }
   .presets { display: flex; flex-wrap: wrap; gap: 8px; }
   .presets button { border-radius: 20px; padding: 6px 16px; }
   .presets .on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
@@ -161,6 +167,23 @@
     <div class="help" data-t="dotsHelp"></div>
   </section>
 
+  <section class="card wide" id="cardOut">
+    <h2 data-t="outf"></h2>
+    <div class="outf">
+      <div>
+        <label class="row1" data-tip="tip_ochan"><span data-t="ochan"></span><select id="out_channel"></select></label>
+        <div class="help" id="otherMsg"></div>
+      </div>
+      <div class="checks">
+        <span data-t="blk"></span>
+        <label data-tip="tip_b_prog"><input type="checkbox" id="block_program"> <span data-t="b_prog"></span></label>
+        <label data-tip="tip_b_bend"><input type="checkbox" id="block_bend"> <span data-t="b_bend"></span></label>
+        <label data-tip="tip_b_at"><input type="checkbox" id="block_aftertouch"> <span data-t="b_at"></span></label>
+        <label class="row1" data-tip="tip_b_cc"><span data-t="b_cc"></span><input type="text" id="block_cc" maxlength="100" autocomplete="off" spellcheck="false" inputmode="text" enterkeyhint="done" placeholder="1, 64, 102-119"></label>
+      </div>
+    </div>
+  </section>
+
   <section class="card wide" id="cardMonitor">
     <h2 data-t="monitor"></h2>
     <div id="offNote" data-t="offnote" hidden></div>
@@ -211,6 +234,9 @@ const T = {
     neutral: "Reset breath to neutral (unchanged signal)",
     velocity: "Velocity", m_curve: "Controller velocity, reshaped", m_fixed: "Fixed velocity", m_breath: "Velocity from breath",
     vel_fixed: "Fixed value", vel_min: "Velocity min (base)", vel_max: "Velocity max", vel_curve: "Velocity curve",
+    outf: "Output channel and filter", ochan: "MIDI channel", o_same: "Same as the instrument",
+    blk: "Do not pass on from the instrument:", b_prog: "Program and bank changes", b_bend: "Pitch bend", b_at: "Aftertouch", b_cc: "CC numbers",
+    o_last: "Last other message received:", o_none: "none yet", o_prog: "Program change", o_ch: "channel", o_blocked: "blocked", o_sent: "passed on",
     presets: "Saved settings", p_save: "Save", p_update: "Update", p_name: "Name (e.g. Piano)",
     p_none: "Nothing saved yet. Set up a sound, type a name, then press Save.",
     p_changed: "“{0}” has been changed. Press Update to keep the changes.",
@@ -237,6 +263,11 @@ const T = {
     tip_vel_fixed: "Velocity of every note in “Fixed velocity” mode.",
     tip_vel_min: "No note will be softer than this. Raise it if soft attacks are too weak or silent.",
     tip_vel_max: "No note will be louder than this.",
+    tip_ochan: "Sends everything on this MIDI channel. Useful when an app listens to your instrument and to Breath Shaper at the same time and plays each note twice: set the app to this channel only.",
+    tip_b_prog: "Prevents the sound from changing when your instrument sends a program change (also called patch change).",
+    tip_b_bend: "Ignores the pitch bend of your instrument.",
+    tip_b_at: "Ignores the aftertouch of your instrument. Your breath sent as aftertouch still works.",
+    tip_b_cc: "Controller numbers to ignore, for example 1, 64, 102-119. The breath CC is never ignored. To find a number, move the control and read the last message received.",
     tip_attack_ms: "0 = off. The first note after a silence waits up to this long while your breath rises (less if it reaches Input max sooner), so that its velocity follows your real attack instead of being almost random. Stray notes at the end of a phrase are removed. Tied notes are not delayed. Try 15.",
     tip_vel_curve: "1 = linear. Below 1: moderate playing already gives strong velocities. Above 1: only strong playing does.",
   },
@@ -266,6 +297,9 @@ const T = {
     neutral: "Remettre le souffle au neutre (signal inchangé)",
     velocity: "Vélocité", m_curve: "Vélocité de l’instrument, remodelée", m_fixed: "Vélocité fixe", m_breath: "Vélocité tirée du souffle",
     vel_fixed: "Valeur fixe", vel_min: "Vélocité min (base)", vel_max: "Vélocité max", vel_curve: "Courbe de vélocité",
+    outf: "Canal et filtre de sortie", ochan: "Canal MIDI", o_same: "Le même que l’instrument",
+    blk: "Ne pas transmettre, venant de l’instrument :", b_prog: "Changements de programme et de banque", b_bend: "Pitch bend", b_at: "Aftertouch", b_cc: "Numéros de CC",
+    o_last: "Dernier autre message reçu :", o_none: "aucun pour l’instant", o_prog: "Changement de programme", o_ch: "canal", o_blocked: "bloqué", o_sent: "transmis",
     presets: "Réglages enregistrés", p_save: "Enregistrer", p_update: "Mettre à jour", p_name: "Nom (ex. Piano)",
     p_none: "Rien d’enregistré pour l’instant. Réglez un son, tapez un nom, puis appuyez sur Enregistrer.",
     p_changed: "« {0} » a été modifié. Appuyez sur Mettre à jour pour garder les changements.",
@@ -292,6 +326,11 @@ const T = {
     tip_vel_fixed: "Vélocité de toutes les notes en mode « Vélocité fixe ».",
     tip_vel_min: "Aucune note ne sera plus douce. Montez-la si les attaques douces sont trop faibles ou muettes.",
     tip_vel_max: "Aucune note ne sera plus forte.",
+    tip_ochan: "Envoie tout sur ce canal MIDI. Utile quand une appli écoute à la fois votre instrument et Breath Shaper et joue chaque note deux fois : réglez l’appli sur ce canal seulement.",
+    tip_b_prog: "Évite que le son change quand votre instrument envoie un changement de programme (ou de patch).",
+    tip_b_bend: "Ignore le pitch bend de votre instrument.",
+    tip_b_at: "Ignore l’aftertouch de votre instrument. Votre souffle envoyé en aftertouch continue de fonctionner.",
+    tip_b_cc: "Numéros de contrôleurs à ignorer, par exemple 1, 64, 102-119. Le CC du souffle n’est jamais ignoré. Pour trouver un numéro, bougez la commande et lisez le dernier message reçu.",
     tip_attack_ms: "0 = désactivé. La première note après un silence attend au plus ce temps pendant que votre souffle monte (moins s’il atteint Entrée max avant) : sa vélocité suit alors votre vraie attaque, au lieu d’être presque au hasard. Les notes parasites en fin de phrase sont supprimées. Les notes liées ne sont pas retardées. Essayez 15.",
     tip_vel_curve: "1 = linéaire. Sous 1 : un jeu modéré donne déjà des vélocités fortes. Au-dessus de 1 : seul un jeu fort y parvient.",
   },
@@ -321,6 +360,9 @@ const T = {
     neutral: "Volver el soplo a neutro (señal sin cambios)",
     velocity: "Velocidad", m_curve: "Velocidad del instrumento, remodelada", m_fixed: "Velocidad fija", m_breath: "Velocidad a partir del soplo",
     vel_fixed: "Valor fijo", vel_min: "Velocidad mín. (base)", vel_max: "Velocidad máx.", vel_curve: "Curva de velocidad",
+    outf: "Canal y filtro de salida", ochan: "Canal MIDI", o_same: "El mismo que el instrumento",
+    blk: "No transmitir lo que venga del instrumento:", b_prog: "Cambios de programa y de banco", b_bend: "Pitch bend", b_at: "Aftertouch", b_cc: "Números de CC",
+    o_last: "Último otro mensaje recibido:", o_none: "ninguno por ahora", o_prog: "Cambio de programa", o_ch: "canal", o_blocked: "bloqueado", o_sent: "transmitido",
     presets: "Ajustes guardados", p_save: "Guardar", p_update: "Guardar cambios", p_name: "Nombre (p. ej. Piano)",
     p_none: "Todavía no hay nada guardado. Ajusta un sonido, escribe un nombre y pulsa Guardar.",
     p_changed: "«{0}» ha cambiado. Pulsa Guardar cambios para conservarlos.",
@@ -347,6 +389,11 @@ const T = {
     tip_vel_fixed: "Velocidad de todas las notas en el modo «Velocidad fija».",
     tip_vel_min: "Ninguna nota será más suave. Súbela si los ataques suaves son demasiado débiles o mudos.",
     tip_vel_max: "Ninguna nota será más fuerte.",
+    tip_ochan: "Envía todo por este canal MIDI. Útil cuando una app escucha a la vez tu instrumento y Breath Shaper y toca cada nota dos veces: ajusta la app solo a este canal.",
+    tip_b_prog: "Evita que cambie el sonido cuando tu instrumento envía un cambio de programa (o de patch).",
+    tip_b_bend: "Ignora el pitch bend de tu instrumento.",
+    tip_b_at: "Ignora el aftertouch de tu instrumento. Tu soplo enviado como aftertouch sigue funcionando.",
+    tip_b_cc: "Números de controlador que se ignoran, por ejemplo 1, 64, 102-119. El CC del soplo nunca se ignora. Para encontrar un número, mueve el control y lee el último mensaje recibido.",
     tip_attack_ms: "0 = desactivado. La primera nota después de un silencio espera como máximo este tiempo mientras sube tu soplo (menos si llega antes a Entrada máx.): su velocidad sigue así tu ataque real, en lugar de ser casi al azar. Se eliminan las notas parásitas al final de la frase. Las notas ligadas no se retrasan. Prueba con 15.",
     tip_vel_curve: "1 = lineal. Por debajo de 1: tocar moderado ya da velocidades fuertes. Por encima de 1: solo tocando fuerte.",
   },
@@ -459,6 +506,23 @@ function deletePreset() {
   queue("presets", presetList().filter(p => p.name !== name));
 }
 
+const CHECKS = ["copy_cc11", "copy_cc7", "copy_aftertouch", "block_program", "block_bend", "block_aftertouch"];
+
+// The last message that is neither a note nor the breath: shows what an instrument sends unasked
+let other = null;
+function renderOther(o) {
+  if (o) other = o;
+  let what = t("o_none");
+  if (other && other[0]) {
+    const [status, a, b, blocked] = other, kind = status & 0xF0;
+    what = kind === 0xB0 ? "CC " + a + " = " + b : kind === 0xC0 ? t("o_prog") + " " + a
+      : kind === 0xE0 ? t("b_bend") + " " + ((b << 7 | a) - 8192) : t("b_at") + " " + (kind === 0xD0 ? a : b);
+    what += " (" + t("o_ch") + " " + ((status & 15) + 1) + ") → " + t(blocked ? "o_blocked" : "o_sent");
+  }
+  const s = t("o_last") + " " + what;
+  if ($("otherMsg").textContent !== s) $("otherMsg").textContent = s;
+}
+
 let pending = {}, timer = null;
 function queue(k, v) {
   pending[k] = v; S[k] = v;
@@ -466,6 +530,7 @@ function queue(k, v) {
   timer = setTimeout(async () => {
     const p = pending; pending = {};
     try { S = Object.assign(S, await api("/api/settings", p)); } catch (e) { console.error(e); }
+    if ("block_cc" in p) $("block_cc").value = S.block_cc; // as understood
   }, 80);
   drawCurve(); updateModes(); renderPresets();
 }
@@ -488,7 +553,8 @@ function applyTexts() {
     r.addEventListener("change", () => queue("vel_mode", r.value));
   });
   document.querySelectorAll("[data-tip]").forEach(e => { e.title = t(e.dataset.tip); if (touch) helpButton(e); });
-  renderStatus(); renderPresets();
+  if ($("out_channel").options.length) $("out_channel").options[0].text = t("o_same");
+  renderOther(); renderStatus(); renderPresets();
 }
 
 // Touch screens have no tooltips: a "?" opens the same text under the setting.
@@ -520,7 +586,9 @@ function updateModes() {
 function fill() {
   for (const [k] of BREATH_ROWS.concat(VEL_ROWS)) { $(k).value = S[k]; $("v_" + k).textContent = fmt(k, S[k]); }
   for (const k of ["breath_cc_in", "breath_cc_out"]) $(k).value = S[k];
-  for (const k of ["copy_cc11", "copy_cc7", "copy_aftertouch"]) $(k).checked = !!S[k];
+  for (const k of CHECKS) $(k).checked = !!S[k];
+  $("out_channel").value = S.out_channel || 0;
+  if (document.activeElement !== $("block_cc")) $("block_cc").value = S.block_cc || "";
   document.querySelectorAll("input[name=vm]").forEach(r => r.checked = r.value === S.vel_mode);
   updateModes(); drawCurve(); renderPresets();
 }
@@ -616,6 +684,7 @@ function showMonitor(m) {
   $("bout").style.width = (m.out / 1.27) + "%"; $("vout").textContent = m.out;
   if (m.notes) { $("velIn").textContent = m.vel_in; $("velOut").textContent = m.vel_out; }
   if (m.in !== lastIn) { lastIn = m.in; drawCurve(); }
+  if (m.other) renderOther(m.other);
 }
 
 function monitor() {
@@ -643,8 +712,11 @@ async function init() {
   bindRows(BREATH_ROWS); bindRows(VEL_ROWS);
   for (const k of ["breath_cc_in", "breath_cc_out"])
     $(k).addEventListener("change", () => queue(k, Math.max(0, Math.min(127, Number($(k).value) || 0))));
-  for (const k of ["copy_cc11", "copy_cc7", "copy_aftertouch"])
-    $(k).addEventListener("change", () => queue(k, $(k).checked));
+  for (const k of CHECKS) $(k).addEventListener("change", () => queue(k, $(k).checked));
+  for (let c = 0; c <= 16; c++) $("out_channel").add(new Option(c || "", c));
+  $("out_channel").onchange = () => queue("out_channel", Number($("out_channel").value));
+  $("block_cc").addEventListener("change", () => queue("block_cc", $("block_cc").value));
+  $("block_cc").addEventListener("keydown", e => { if (e.key === "Enter") $("block_cc").blur(); });
   $("presetSave").onclick = savePreset;
   $("presetDelete").onclick = deletePreset;
   $("presetName").addEventListener("input", renderPresets);

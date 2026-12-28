@@ -266,6 +266,17 @@ public class HubTest {
         Hub.apply(again, new JSONObject(hub.settingsJson().toString()));
         check(again.presets.contains("vel_min") && again.vel_min == 1, "written and read again");
 
+        test("output channel and filter");
+        set("{\"out_channel\":3,\"block_program\":true,\"block_cc\":\"64, 70-72\"}");
+        Thread.sleep(30);
+        heard.clear();
+        cl.play(0xC0, 5); cl.play(0xB0, 64, 127); cl.play(0xB0, 71, 9); cl.play(0xB0, 74, 9);
+        cl.play(0x90, 60, 127); cl.play(0x80, 60, 0);
+        Thread.sleep(60);
+        check(heard.toString().contains("b24a09, 923c7f, 823c00]") && !heard.toString().contains("c2"), "on channel 3, filtered");
+        check(hub.monitor().getJSONArray("other").getInt(1) == 74 && hub.settingsJson().getString("block_cc").equals("64, 70-72"), "shown and saved");
+        set("{\"out_channel\":0,\"block_program\":false,\"block_cc\":\"\"}");
+
         test("the synth app leaves and returns");
         synthLeaves();
         check(hub.state().getInt("clients") == 0 && hub.isRunning(), "still running");

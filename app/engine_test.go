@@ -277,3 +277,50 @@ func TestAttackWaitFullBreath(t *testing.T) {
 		t.Fatalf("%v", r.msgs)
 	}
 }
+
+func TestFilterAndChannel(t *testing.T) {
+	p, r := newP(func(s *Settings) { s.BlockProgram = true; s.BlockCC = "64; 20 - 22 1,200"; s.CopyAftertouch = true })
+	p.Update(func(*Settings) {})
+	if p.S.BlockCC != "1, 20-22, 64" {
+		t.Fatal(p.S.BlockCC)
+	}
+	sent := func(msg ...byte) int {
+		n := len(r.msgs)
+		p.Handle(msg)
+		return len(r.msgs) - n
+	}
+	for _, m := range [][]byte{{0xC0, 5}, {0xB0, 0, 1}, {0xB0, 32, 1}, {0xB0, 64, 127}, {0xB0, 21, 3}} {
+		if sent(m...) != 0 || p.Monitor().Other != [4]int{int(m[0]), int(m[1]), int(append(m, 0)[2]), 1} {
+			t.Fatal("should be blocked", m, p.Monitor().Other)
+		}
+	}
+	for _, m := range [][]byte{{0xE0, 0, 80}, {0xD0, 9}, {0xB0, 74, 9}, {0xB0, 123, 0}, {0xF8}, {0x90, 60, 90}} {
+		if sent(m...) != 1 {
+			t.Fatal("should pass", m)
+		}
+	}
+	// blocking a bend in use centres it first; the breath still goes out as aftertouch
+	n := len(r.msgs)
+	p.Update(func(s *Settings) { s.BlockBend = true; s.BlockAftertouch = true })
+	if g := r.msgs[n:]; len(g) != 2 || g[0][0] != 0xE0 || g[0][2] != 0x40 || g[1][0] != 0xD0 || g[1][1] != 0 {
+		t.Fatalf("%v", g)
+	}
+	if sent(0xE0, 0, 80) != 0 || sent(0xD0, 9) != 0 || sent(0xB0, 2, 50) != 2 {
+		t.Fatal("bend, aftertouch")
+	}
+	// changing the channel ends the note on the old one, then everything is on the new one
+	n = len(r.msgs)
+	p.Update(func(s *Settings) { s.OutChannel = 3 })
+	p.Handle([]byte{0x90, 62, 100})
+	p.Handle([]byte{0xF8})
+	g := r.msgs[n:]
+	want := [][]byte{{0x80, 60, 0}, {0xB2, 2, 50}, {0xD2, 50}, {0x92, 62, 100}, {0xF8}}
+	if len(g) != len(want) {
+		t.Fatalf("%v", g)
+	}
+	for i := range want {
+		if string(g[i]) != string(want[i]) {
+			t.Fatalf("%v", g)
+		}
+	}
+}
