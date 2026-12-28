@@ -383,31 +383,31 @@ func (v *virtualPort) Available(wait time.Duration) (state, detail string) {
 	}
 }
 
-// Open creates the port if it does not exist yet.
-func (v *virtualPort) Open() error {
+// Open creates the port if it does not exist yet, and says whether it just did.
+func (v *virtualPort) Open() (created bool, err error) {
 	v.openMu.Lock()
 	defer v.openMu.Unlock()
 	switch state, detail := v.Available(16 * time.Second); state {
 	case "ok":
 	case "old":
-		return errors.New("the virtual output needs Windows 11 version 25H2 or later - use loopMIDI")
+		return false, errors.New("the virtual output needs Windows 11 version 25H2 or later - use loopMIDI")
 	case "missing":
-		return fmt.Errorf("the virtual output needs the file %s next to the program", virtualDLL)
+		return false, fmt.Errorf("the virtual output needs the file %s next to the program", virtualDLL)
 	default:
-		return fmt.Errorf("no virtual output: %s", detail)
+		return false, fmt.Errorf("no virtual output: %s", detail)
 	}
 	v.mu.RLock()
 	open := v.conn != nil
 	v.mu.RUnlock()
 	if open {
-		return nil
+		return false, nil
 	}
-	err := v.guarded(15*time.Second, v.open)
+	err = v.guarded(15*time.Second, v.open)
 	if err != nil {
 		virtualLog("failed at %q: %v", v.step.Load(), err)
-		return fmt.Errorf("cannot create the virtual output: %w (%s)", err, v.step.Load())
+		return false, fmt.Errorf("cannot create the virtual output: %w (%s)", err, v.step.Load())
 	}
-	return nil
+	return true, nil
 }
 
 func (v *virtualPort) open() (err error) {

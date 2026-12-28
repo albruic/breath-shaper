@@ -14,8 +14,12 @@ type virtualPort struct{}
 func getVirtualPort() *virtualPort { return &virtualPort{} }
 
 func (*virtualPort) Available(time.Duration) (string, string) { return "old", "" }
-func (*virtualPort) Open() error                              { return errors.New("no virtual output in this version") }
-func (*virtualPort) Send([]byte)                              {}
-func (*virtualPort) Close()                                   {}
+func (*virtualPort) Open() (bool, error) {
+	return false, errors.New("no virtual output in this version")
+}
+func (*virtualPort) Send([]byte) {}
+func (*virtualPort) Close()      {}
 
 func ownPort(name, path string) bool { return false }
+
+func virtualLog(string, ...any) {}

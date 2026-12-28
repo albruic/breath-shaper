@@ -136,19 +136,21 @@ var (
 	cbOnce    sync.Once
 	cbPtr     uintptr
 	cbMu      sync.RWMutex
-	cbTargets = map[uintptr]chan uint32{}
+	cbTargets = map[uintptr]chan winMessage{}
 )
 
+// winMessage is what Windows says about an open input: its kind and, for mimData, the
+// MIDI message.
+type winMessage struct{ kind, data uint32 }
+
 func midiInProc(h, msg, inst, p1, p2 uintptr) uintptr {
-	if msg == mimData {
-		cbMu.RLock()
-		ch := cbTargets[inst]
-		cbMu.RUnlock()
-		if ch != nil {
-			select {
-			case ch <- uint32(p1):
-			default: // queue full: drop rather than block the MIDI driver
-			}
+	cbMu.RLock()
+	ch := cbTargets[inst]
+	cbMu.RUnlock()
+	if ch != nil {
+		select {
+		case ch <- winMessage{uint32(msg), uint32(p1)}:
+		default: // queue full: drop rather than block the MIDI driver
 		}
 	}
 	return 0
@@ -158,7 +160,7 @@ type winSession struct {
 	hin, hout uintptr
 	virtual   *virtualPort // output, instead of hout
 	key       uintptr
-	q         chan uint32
+	q         chan winMessage
 	done      chan struct{}
 	once      sync.Once
 }
@@ -170,8 +172,12 @@ func (winBackend) Open(in, out string, recv func([]byte)) (Session, error) {
 	if out == VirtualOut {
 		// First of all, so that the DAW finds the port even while the instrument is away.
 		virtual = getVirtualPort()
-		if err := virtual.Open(); err != nil {
+		created, err := virtual.Open()
+		if err != nil {
 			return nil, err
+		}
+		if created {
+			time.Sleep(700 * time.Millisecond) // until Windows has numbered the ports again
 		}
 	}
 	ins, inIDs, outs, outIDs := winPorts()
@@ -183,7 +189,7 @@ func (winBackend) Open(in, out string, recv func([]byte)) (Session, error) {
 		return nil, fmt.Errorf("output port not found: %s", out)
 	}
 	cbOnce.Do(func() { cbPtr = syscall.NewCallback(midiInProc) })
-	s := &winSession{virtual: virtual, q: make(chan uint32, 4096), done: make(chan struct{})}
+	s := &winSession{virtual: virtual, q: make(chan winMessage, 4096), done: make(chan struct{})}
 
 	if virtual == nil {
 		if r, _, _ := pMidiOutOpen.Call(uintptr(unsafe.Pointer(&s.hout)), outIDs[oi], 0, 0, 0); r != 0 {
@@ -195,7 +201,8 @@ func (winBackend) Open(in, out string, recv func([]byte)) (Session, error) {
 	nextKey++
 	cbTargets[s.key] = s.q
 	cbMu.Unlock()
-	if r, _, _ := pMidiInOpen.Call(uintptr(unsafe.Pointer(&s.hin)), inIDs[ii], cbPtr, s.key, callbackFunction); r != 0 {
+	r := s.openInput(in, ins, inIDs, ii)
+	if r != 0 {
 		if virtual == nil {
 			pMidiOutClose.Call(s.hout)
 		}
@@ -205,19 +212,57 @@ func (winBackend) Open(in, out string, recv func([]byte)) (Session, error) {
 		return nil, fmt.Errorf("cannot open input %q (error %d) - close it in your DAW (or use a Windows version where ports can be shared)", in, r)
 	}
 	go func() {
+		seen := 0
 		for {
 			select {
 			case <-s.done:
 				return
-			case m := <-s.q:
+			case w := <-s.q:
+				if seen < 40 { // enough to understand a problem
+					seen++
+					virtualLog("input: kind %03X, message %06X", w.kind, w.data)
+				}
+				if w.kind != mimData {
+					continue
+				}
+				m := w.data
 				st := byte(m)
 				b := []byte{st, byte(m >> 8), byte(m >> 16)}
 				recv(b[:msgLen(st)])
 			}
 		}
 	}()
-	pMidiInStart.Call(s.hin)
+	r, _, _ = pMidiInStart.Call(s.hin)
+	virtualLog("input started: %d", r)
 	return s, nil
+}
+
+// openInput opens a port and checks that it is the right one. Windows numbers the ports
+// again when one appears, and our own port may just have been created: the number of the
+// instrument can change between the list and the opening.
+func (s *winSession) openInput(name string, ins []string, ids []uintptr, i int) (r uintptr) {
+	for try := 0; ; try++ {
+		want := portPath(pMidiInMessage, ids[i])
+		for k, n := range ins {
+			virtualLog("input %d %q %s", ids[k], n, portPath(pMidiInMessage, ids[k]))
+		}
+		r, _, _ = pMidiInOpen.Call(uintptr(unsafe.Pointer(&s.hin)), ids[i], cbPtr, s.key, callbackFunction)
+		if r != 0 {
+			virtualLog("opening %d: error %d", ids[i], r)
+			return r
+		}
+		got := portPath(pMidiInMessage, s.hin)
+		virtualLog("opened %d, wanted %s, got %s", ids[i], want, got)
+		if want == got || got == "" || try == 3 {
+			return 0
+		}
+		pMidiInClose.Call(s.hin)
+		time.Sleep(300 * time.Millisecond)
+		ins, ids, _, _ = winPorts()
+		if i = indexOf(ins, name); i < 0 {
+			return 2 // no such port
+		}
+	}
 }
 
 func (s *winSession) Send(b []byte) {
