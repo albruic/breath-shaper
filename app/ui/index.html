@@ -68,7 +68,7 @@
   .q.open { color: #fff; background: var(--accent); border-color: var(--accent); }
   .tip { font-size: 13px; color: #555; background: #faf6f1; border-left: 3px solid var(--accent);
          border-radius: 0 6px 6px 0; padding: 6px 10px; margin: 2px 0 8px; }
-  #examples { gap: 6px 16px; } #examples .link { font-size: inherit; } .big #examples .link { padding: 6px 0; }
+  #examples { cursor: help; } #examples select { min-width: 0; max-width: 100%; }
   .pitch { display: flex; flex-wrap: wrap; gap: 8px 40px; align-items: center; } .pitch .row1 { display: flex; align-items: center; flex-wrap: wrap; cursor: help; }
   .pitch select { font: inherit; padding: 5px 8px; border: 1px solid #c9c5bc; border-radius: 6px; background: #fff; margin-left: 6px; }
   .oct { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; } .oct b { min-width: 26px; text-align: center; font-size: 17px; } .oct button:not(.q) { min-width: 38px; font-size: 17px; line-height: 1.1; }
@@ -149,7 +149,7 @@
     <div class="help" id="presetNote"></div>
     <div class="presetEdit"><input type="text" id="presetName" maxlength="40" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done">
       <button id="presetSave"></button><button class="link" id="presetDelete" hidden></button></div>
-    <div class="presetEdit help" id="examples"><span data-t="ex_try"></span><button class="link" id="exUSB"></button><button class="link" id="exBT"></button></div>
+    <div class="presetEdit" id="examples" data-tip="tip_examples"><span data-t="ex_try"></span><select id="exPick"></select><select id="exLink"><option value="">USB</option><option value="1">Bluetooth</option></select></div>
   </section>
 
   <section class="card wide" id="cardPitch">
@@ -260,9 +260,12 @@ const T = {
     b_notes: "Notes", k_from: "except from", k_to: "to", k_none: "no exception", n_last: "Last note received:", n_none: "none yet", n_blocked: "blocked", n_sent: "passed on",
     o_last: "Last other message received:", o_none: "none yet", o_prog: "Program change", o_ch: "channel", o_blocked: "blocked", o_sent: "passed on",
     presets: "Saved settings", p_save: "Save", p_update: "Update", p_name: "Name (e.g. Piano)",
-    neutralName: "Neutral", p_neutral: "Neutral: breath and velocity go through unchanged, for synths already made for wind controllers.", ex_drums: "Percussion",
-    ex_try: "Examples to try:", ex_add: "Add", ex_del: "Remove", ex_piano: "Piano", ex_epiano: "Electric piano", ex_guitar: "Guitar", ex_bass: "Bass",
-    ex_wind: "Wind", ex_violin: "Violin", ex_lead: "Synth lead", ex_pad: "Pad",
+    neutralName: "Neutral", p_neutral: "Neutral: breath and velocity go through unchanged, for synths already made for wind controllers.",
+    ex_try: "Start from an example:", ex_choose: "Choose a sound…", p_example: "Example “{0}” loaded. Adjust it by ear, then press Save to make it a button.",
+    ex_struck: "Struck or plucked", ex_held: "Sustained", ex_piano: "Piano", ex_epiano: "Electric piano", ex_guitar: "Guitar", ex_bass: "Electric bass",
+    ex_synthbass: "Synth bass", ex_808: "808", ex_drums: "Drums (kits and pads)", ex_perc: "Percussion", ex_wind: "Wind", ex_brass: "Brass", ex_violin: "Violin, cello (solo)",
+    ex_strings: "String ensemble", ex_voice: "Voices", ex_organ: "Organ", ex_lead: "Synth lead", ex_synth: "Synth", ex_pad: "Pad",
+    tip_examples: "Loads settings that suit this kind of sound, to adjust by ear. Over Bluetooth the notes wait less, to make up for the delay.",
     p_none: "Nothing saved yet. Set up a sound, type a name, then press Save.",
     p_changed: "“{0}” has been changed. Press Update to keep the changes.",
     p_delete: "Delete “{0}”", p_sure: "Press again to delete “{0}”",
@@ -332,9 +335,12 @@ const T = {
     b_notes: "Notes", k_from: "sauf de", k_to: "à", k_none: "aucune exception", n_last: "Dernière note reçue :", n_none: "aucune pour l’instant", n_blocked: "bloquée", n_sent: "transmise",
     o_last: "Dernier autre message reçu :", o_none: "aucun pour l’instant", o_prog: "Changement de programme", o_ch: "canal", o_blocked: "bloqué", o_sent: "transmis",
     presets: "Réglages enregistrés", p_save: "Enregistrer", p_update: "Mettre à jour", p_name: "Nom (ex. Piano)",
-    neutralName: "Neutre", p_neutral: "Neutre : le souffle et la vélocité passent sans changement, pour les synthés déjà conçus pour les instruments à vent.", ex_drums: "Percussion",
-    ex_try: "Exemples à essayer :", ex_add: "Ajouter", ex_del: "Retirer", ex_piano: "Piano", ex_epiano: "Piano électrique", ex_guitar: "Guitare", ex_bass: "Basse",
-    ex_wind: "Vent", ex_violin: "Violon", ex_lead: "Synthé solo", ex_pad: "Nappe",
+    neutralName: "Neutre", p_neutral: "Neutre : le souffle et la vélocité passent sans changement, pour les synthés déjà conçus pour les instruments à vent.",
+    ex_try: "Partir d’un exemple :", ex_choose: "Choisir un son…", p_example: "Exemple « {0} » chargé. Ajustez-le à l’oreille, puis Enregistrer pour en faire un bouton.",
+    ex_struck: "Frappés ou pincés", ex_held: "Tenus", ex_piano: "Piano", ex_epiano: "Piano électrique", ex_guitar: "Guitare", ex_bass: "Basse électrique",
+    ex_synthbass: "Basse synthé", ex_808: "808", ex_drums: "Batterie (kits et pads)", ex_perc: "Percussions", ex_wind: "Vents", ex_brass: "Cuivres", ex_violin: "Violon, violoncelle (solo)",
+    ex_strings: "Ensemble de cordes", ex_voice: "Voix", ex_organ: "Orgue", ex_lead: "Synthé solo", ex_synth: "Synthé", ex_pad: "Nappe",
+    tip_examples: "Charge des réglages adaptés à ce type de son, à ajuster à l’oreille. En Bluetooth, les notes attendent moins, pour compenser le retard.",
     p_none: "Rien d’enregistré pour l’instant. Réglez un son, tapez un nom, puis appuyez sur Enregistrer.",
     p_changed: "« {0} » a été modifié. Appuyez sur Mettre à jour pour garder les changements.",
     p_delete: "Supprimer « {0} »", p_sure: "Appuyez encore pour supprimer « {0} »",
@@ -404,9 +410,12 @@ const T = {
     b_notes: "Notas", k_from: "excepto de", k_to: "a", k_none: "ninguna excepción", n_last: "Última nota recibida:", n_none: "ninguna por ahora", n_blocked: "bloqueada", n_sent: "transmitida",
     o_last: "Último otro mensaje recibido:", o_none: "ninguno por ahora", o_prog: "Cambio de programa", o_ch: "canal", o_blocked: "bloqueado", o_sent: "transmitido",
     presets: "Ajustes guardados", p_save: "Guardar", p_update: "Guardar cambios", p_name: "Nombre (p. ej. Piano)",
-    neutralName: "Neutro", p_neutral: "Neutro: el soplo y la velocidad pasan sin cambios, para sintetizadores ya pensados para instrumentos de viento.", ex_drums: "Percusión",
-    ex_try: "Ejemplos para probar:", ex_add: "Añadir", ex_del: "Quitar", ex_piano: "Piano", ex_epiano: "Piano eléctrico", ex_guitar: "Guitarra", ex_bass: "Bajo",
-    ex_wind: "Viento", ex_violin: "Violín", ex_lead: "Sinte solista", ex_pad: "Pad",
+    neutralName: "Neutro", p_neutral: "Neutro: el soplo y la velocidad pasan sin cambios, para sintetizadores ya pensados para instrumentos de viento.",
+    ex_try: "Partir de un ejemplo:", ex_choose: "Elegir un sonido…", p_example: "Ejemplo «{0}» cargado. Ajústalo de oído y pulsa Guardar para convertirlo en un botón.",
+    ex_struck: "Percutidos o pulsados", ex_held: "Sostenidos", ex_piano: "Piano", ex_epiano: "Piano eléctrico", ex_guitar: "Guitarra", ex_bass: "Bajo eléctrico",
+    ex_synthbass: "Bajo sintetizado", ex_808: "808", ex_drums: "Batería (kits y pads)", ex_perc: "Percusión", ex_wind: "Vientos", ex_brass: "Metales", ex_violin: "Violín, violonchelo (solo)",
+    ex_strings: "Conjunto de cuerdas", ex_voice: "Voces", ex_organ: "Órgano", ex_lead: "Sinte solista", ex_synth: "Sintetizador", ex_pad: "Pad",
+    tip_examples: "Carga ajustes adecuados para este tipo de sonido, para retocar de oído. Por Bluetooth las notas esperan menos, para compensar el retraso.",
     p_none: "Todavía no hay nada guardado. Ajusta un sonido, escribe un nombre y pulsa Guardar.",
     p_changed: "«{0}» ha cambiado. Pulsa Guardar cambios para conservarlos.",
     p_delete: "Eliminar «{0}»", p_sure: "Pulsa otra vez para eliminar «{0}»",
@@ -515,7 +524,8 @@ const matches = p => SOUND_KEYS.every(k => { const v = presetValue(p, k), s = k 
   return v === undefined || v === s || Math.abs(v - s) < 1e-6; });
 
 function renderPresets() {
-  if (!findPreset(chosen) || chosen === NEUTRAL_NAME && !matches(neutralPreset())) chosen = (allPresets().find(matches) || { name: "" }).name;
+  if (!findPreset(chosen) || chosen === NEUTRAL_NAME && !matches(neutralPreset())) chosen = example ? "" : (allPresets().find(matches) || { name: "" }).name;
+  if (chosen) example = "";
   const list = allPresets(), box = $("presets"), cur = list.find(p => p.name === chosen), changed = !!cur && !matches(cur);
   box.textContent = "";
   for (const p of list) {
@@ -523,7 +533,7 @@ function renderPresets() {
     b.type = "button"; b.textContent = (p.name === NEUTRAL_NAME ? t("neutralName") : p.name) + (p === cur && changed ? " *" : "");
     if (p === cur) b.className = changed ? "changed" : "on";
     b.onclick = () => {
-      chosen = p.name; $("presetName").value = ""; confirmDelete = false;
+      chosen = p.name; example = ""; $("presetName").value = ""; confirmDelete = false;
       for (const k of SOUND_KEYS) if (presetValue(p, k) !== undefined) queue(k, presetValue(p, k));
       fill();
     };
@@ -531,14 +541,13 @@ function renderPresets() {
   }
   const say = k => t(k).replace("{0}", chosen);
   const typed = $("presetName").value.trim();
-  $("presetNote").textContent = changed ? say("p_changed") : (chosen === NEUTRAL_NAME ? t("p_neutral") + " " : "") + (presetList().length ? "" : t("p_none"));
+  $("presetNote").textContent = changed ? say("p_changed") : example ? t("p_example").replace("{0}", t(example)) : (chosen === NEUTRAL_NAME ? t("p_neutral") + " " : "") + (presetList().length ? "" : t("p_none"));
   $("presetNote").hidden = !$("presetNote").textContent;
-  $("presetName").placeholder = t("p_name");
-  $("presetSave").textContent = t((typed ? findPreset(typed) : changed) ? "p_update" : "p_save");
+  $("presetName").placeholder = example ? t(example) : t("p_name");
+  $("presetSave").textContent = t((typed || example ? findPreset(typed || t(example)) : changed) ? "p_update" : "p_save");
   $("presetDelete").hidden = !cur || chosen === NEUTRAL_NAME;
   $("presetDelete").textContent = say(confirmDelete ? "p_sure" : "p_delete");
-  $("exUSB").textContent = t(allThere(false) ? "ex_del" : "ex_add") + " USB";
-  $("exBT").textContent = t(allThere(true) ? "ex_del" : "ex_add") + " Bluetooth";
+  if ($("exPick").value !== example) $("exPick").value = example;
 }
 
 // Starting points by kind of sound, for an instrument like the Travel Clarinet played in an app
@@ -546,39 +555,72 @@ function renderPresets() {
 // Sustained sounds: the breath does everything, so an even velocity and some smoothing.
 // Bluetooth is slower and sends the breath in bursts: shorter wait, higher minimum, more smoothing.
 const EXAMPLES = [ // mode, min, max, curve | breath curve, out min | USB: wait, smoothing | BT: wait, min, smoothing | octave: the lowest
-// note of a clarinet, 52, becomes the lowest one of a bass, 28; its middle C plays the bass drum, 36
-  ["ex_piano", "curve", 30, 97, 1, 1.75, 0, 15, 0, 10, 45, 0],
-  ["ex_epiano", "curve", 25, 110, 1.3, 1.25, 40, 15, 0, 10, 40, 0],
-  ["ex_guitar", "curve", 35, 105, 1.3, 1, 60, 15, 0, 10, 50, 0],
-  ["ex_drums", "curve", 30, 127, 1.5, 1, 110, 15, 0, 10, 45, 0, -2], // the breath hardly moves the volume
-  ["ex_bass", "curve", 50, 112, 1.2, 1, 50, 12, 0, 8, 60, 0, -2],
-  ["ex_wind", "curve", 65, 105, 1, 1.5, 0, 8, 10, 5, 72, 15],
-  ["ex_violin", "curve", 50, 95, 1, 1.6, 0, 8, 25, 5, 58, 30],
-  ["ex_lead", "fixed", 100, 100, 1, 1.25, 0, 5, 5, 5, 100, 10],
-  ["ex_pad", "fixed", 90, 90, 1, 1.4, 0, 5, 40, 5, 90, 45],
+  // note of a clarinet, 52, becomes the lowest one of a bass, 28; its middle C plays the bass drum, 36
+  ["ex_struck",
+    ["ex_piano", "curve", 30, 97, 1, 1.75, 0, 15, 0, 10, 45, 0],
+    ["ex_epiano", "curve", 25, 110, 1.3, 1.25, 40, 15, 0, 10, 40, 0],
+    ["ex_guitar", "curve", 35, 105, 1.3, 1, 60, 15, 0, 10, 50, 0],
+    ["ex_bass", "curve", 50, 112, 1.2, 1, 50, 12, 0, 8, 60, 0, -2],
+    ["ex_synthbass", "curve", 55, 115, 1.1, 1.1, 30, 10, 0, 7, 65, 5, -2],
+    ["ex_808", "curve", 70, 120, 1.2, 1, 90, 12, 0, 8, 78, 0, -2],
+    ["ex_drums", "curve", 30, 127, 1.5, 1, 110, 15, 0, 10, 45, 0, -2], // the breath hardly moves the volume
+    ["ex_perc", "curve", 30, 120, 1.3, 1, 90, 15, 0, 10, 45, 0]],
+  ["ex_held",
+    ["ex_wind", "curve", 65, 105, 1, 1.5, 0, 8, 10, 5, 72, 15],
+    ["ex_brass", "curve", 60, 112, 1.2, 1.6, 0, 8, 5, 5, 68, 10],
+    ["ex_violin", "curve", 50, 95, 1, 1.6, 0, 8, 25, 5, 58, 30],
+    ["ex_strings", "curve", 60, 90, 1, 1.4, 0, 5, 35, 5, 65, 40],
+    ["ex_voice", "curve", 60, 95, 1, 1.5, 0, 5, 25, 5, 66, 30],
+    ["ex_organ", "fixed", 100, 100, 1, 1.2, 20, 5, 10, 5, 100, 15],
+    ["ex_lead", "fixed", 100, 100, 1, 1.25, 0, 5, 5, 5, 100, 10],
+    ["ex_synth", "curve", 50, 110, 1.1, 1.3, 20, 10, 5, 7, 58, 10],
+    ["ex_pad", "fixed", 90, 90, 1, 1.4, 0, 5, 40, 5, 90, 45]],
 ];
-const examples = bt => EXAMPLES.map(([name, mode, min, max, vc, curve, floor, wait, smooth, btWait, btMin, btSmooth, octave]) => ({
-  name: t(name) + (bt ? " BT" : " USB"),
-  values: { in_min: 4, in_max: 127, curve, out_min: floor, out_max: 127, smoothing_ms: bt ? btSmooth : smooth,
+const exampleList = EXAMPLES.flatMap(g => g.slice(1));
+function exampleValues([, mode, min, max, vc, curve, floor, wait, smooth, btWait, btMin, btSmooth, octave], bt) {
+  return { in_min: 4, in_max: 127, curve, out_min: floor, out_max: 127, smoothing_ms: bt ? btSmooth : smooth,
     breath_cc_out: 2, copy_cc11: false, copy_cc7: true, copy_aftertouch: false,
-    vel_mode: mode, vel_fixed: max, vel_min: bt ? btMin : min, vel_max: max, vel_curve: vc, attack_ms: bt ? btWait : wait, octave: octave || 0 },
-}));
-const same = (a, b) => JSON.stringify(SOUND_KEYS.map(k => presetValue(a, k))) === JSON.stringify(SOUND_KEYS.map(k => presetValue(b, k)));
-const allThere = bt => examples(bt).every(e => findPreset(e.name));
+    vel_mode: mode, vel_fixed: max, vel_min: bt ? btMin : min, vel_max: max, vel_curve: vc, attack_ms: bt ? btWait : wait, octave: octave || 0 };
+}
+let example = "", linkPort = null; // the example loaded last, if nothing else was chosen since
 
-// Adds the examples that are missing; when all are there, removes those left as they were
-function toggleExamples(bt) {
-  const ex = examples(bt), list = presetList();
-  confirmDelete = false;
-  queue("presets", allThere(bt) ? list.filter(p => !ex.some(e => e.name === p.name && same(e, p)))
-    : list.concat(ex.filter(e => !findPreset(e.name))));
+function fillExamples() { // in the language of the window
+  const pick = $("exPick");
+  pick.textContent = "";
+  pick.add(new Option(t("ex_choose"), ""));
+  for (const [group, ...items] of EXAMPLES) {
+    const g = document.createElement("optgroup");
+    g.label = t(group);
+    for (const e of items) g.append(new Option(t(e[0]), e[0]));
+    pick.add(g);
+  }
+  pick.value = example;
+}
+
+function loadExample() {
+  example = $("exPick").value;
+  const e = exampleList.find(e => e[0] === example);
+  if (!e) return;
+  chosen = ""; confirmDelete = false; $("presetName").value = "";
+  const v = exampleValues(e, !!$("exLink").value);
+  for (const k in v) queue(k, v[k]);
+  fill();
+}
+
+// The first test versions added the examples as buttons: those left as they were are in the menu now
+function dropOldExamples() {
+  const old = p => !p.v && / (USB|BT)$/.test(p.name) && exampleList.some(e => {
+    const v = exampleValues(e, p.name.endsWith("BT"));
+    return SOUND_KEYS.every(k => k === "octave" || p.values[k] === v[k]);
+  });
+  if (presetList().some(old)) queue("presets", presetList().filter(p => !old(p)));
 }
 
 function savePreset() {
-  const cur = findPreset(chosen); // no name typed: updates the current one, if it has been changed
-  const name = $("presetName").value.trim() || (cur && !matches(cur) ? chosen : "");
+  const cur = findPreset(chosen); // no name typed: updates the current one if it has been changed, or names it after the example
+  const name = $("presetName").value.trim() || (cur ? (matches(cur) ? "" : chosen) : example ? t(example) : "");
   if (!name) { $("presetName").focus(); return; }
-  const p = { name, values: {} };
+  const p = { v: 2, name, values: {} };
   for (const k of SOUND_KEYS) p.values[k] = S[k];
   const list = presetList().slice(), i = list.findIndex(x => x.name === name);
   if (i < 0) list.push(p); else list[i] = p;
@@ -684,7 +726,7 @@ function applyTexts() {
   });
   document.querySelectorAll("[data-tip]").forEach(e => { e.title = t(e.dataset.tip); if (touch) helpButton(e); });
   if ($("out_channel").options.length) { $("out_channel").options[0].text = t("o_same"); $("keep_from").options[0].text = t("k_none"); }
-  fillTranspose(); renderOther(); renderStatus(); renderPresets();
+  fillTranspose(); fillExamples(); renderOther(); renderStatus(); renderPresets();
 }
 
 // Touch screens have no tooltips: a "?" opens the same text under the setting.
@@ -782,6 +824,8 @@ function applyState(st) {
   setOptions($("outPort"), st.outputs, S.out_port);
   if (st.portError) statusText = st.portError;
   phone = st;
+  if (S.in_port !== linkPort) { linkPort = S.in_port; $("exLink").value = /bluetooth/i.test(S.in_port) ? "1" : ""; }
+  dropOldExamples();
   fill(); renderStatus();
 }
 
@@ -857,8 +901,7 @@ async function init() {
   $("block_cc").addEventListener("keydown", e => { if (e.key === "Enter") $("block_cc").blur(); });
   $("presetSave").onclick = savePreset;
   $("presetDelete").onclick = deletePreset;
-  $("exUSB").onclick = () => toggleExamples(false);
-  $("exBT").onclick = () => toggleExamples(true);
+  $("exPick").onchange = $("exLink").onchange = loadExample;
   $("presetName").addEventListener("input", renderPresets);
   $("presetName").addEventListener("keydown", e => { if (e.key === "Enter") savePreset(); });
   $("neutral").onclick = () => { for (const k in NEUTRAL) queue(k, NEUTRAL[k]); fill(); };
