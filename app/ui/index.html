@@ -496,7 +496,7 @@ const narrow = matchMedia("(max-width: 760px)");
 const setBig = () => document.documentElement.classList.toggle("big", touch || narrow.matches);
 setBig();
 narrow.addEventListener("change", setBig);
-let phone = {}; // Android only: status_key, status_arg, clients, bt
+let phone = {}; // Android, and Bluetooth on Windows: status_key, status_arg, bt (Android: clients)
 
 async function api(path, body) {
   if (native) {
@@ -813,11 +813,12 @@ function renderPhone() {
   const virtual = S.out_port === $("outPort").options[0]?.value;
   $("btRow").hidden = false;
   $("btSearch").disabled = phone.bt === "bt_scanning";
-  $("btStatus").textContent = phone.bt ? t(phone.bt) : "";
-  $("listeners").hidden = !running || !virtual;
+  $("btStatus").textContent = phone.bt && !(phone.bt === "bt_found" && (running || phone.status_key)) ? t(phone.bt) : "";
+  $("listeners").hidden = !native || !running || !virtual;
   $("listeners").textContent = phone.clients ? say("a_listeners", phone.clients) : t("a_listeners0");
   if (running) return;
-  const key = phone.status_key || ($("inPort").options.length ? "" : "a_noinput");
+  const key = phone.status_key || (!native || $("inPort").options.length ? "" : "a_noinput");
+  if (!native && !key) return;
   const wait = key === "a_waiting" || key === "a_connecting";
   $("led").className = "led" + (key && !wait ? " err" : "");
   $("status").textContent = key ? say(key, phone.status_arg) : t("stopped");
@@ -830,11 +831,11 @@ function renderStatus() {
   $("led").className = "led" + (running ? " on" : isErr ? " err" : "");
   $("status").textContent = running ? statusText : (statusText === "Stopped" || !statusText ? t("stopped") : statusText);
   $("start").textContent = running ? t("restart") : t("start");
-  if (native) renderPhone();
+  if (native || phone.bluetooth) renderPhone();
 }
 
-// Called by the Android app when a port, the connection or the Bluetooth search has changed.
-// Keeps what the user is choosing.
+// Called by the Android app when a port, the connection or the Bluetooth search has changed,
+// and regularly on Windows. Keeps what the user is choosing.
 window.nativeStateChanged = async () => {
   const st = await api("/api/state");
   phone = st; running = st.running; statusText = st.status;
@@ -940,7 +941,7 @@ async function init() {
   $("refresh").onclick = async () => applyState(await api("/api/state"));
   $("start").onclick = async () => applyState(await api("/api/start", { in: $("inPort").value, out: $("outPort").value }));
   $("stop").onclick = async () => applyState(await api("/api/stop", {}));
-  $("btSearch").onclick = () => api("/api/bluetooth", {});
+  $("btSearch").onclick = async () => { await api("/api/bluetooth", {}); if (!native) nativeStateChanged(); };
   $("quit").onclick = async () => { try { await api("/api/quit", {}); } catch (e) {} if (native) return; window.close();
     $("offline").style.display = "flex"; };
   $("lang").onchange = () => { lang = $("lang").value; queue("lang", lang); applyTexts(); };
@@ -952,6 +953,8 @@ async function init() {
   applyState(st);
   applyTexts();
   monitor();
+  // Windows: follow the Bluetooth search, the connection and the ports.
+  if (st.bluetooth && !native) setInterval(() => { if (!document.hidden) nativeStateChanged().catch(() => {}); }, 1500);
 }
 init().catch(e => { $("offline").style.display = "flex"; console.error(e); });
 </script>

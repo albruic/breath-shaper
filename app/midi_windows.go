@@ -92,6 +92,7 @@ func (winBackend) Quit() { getVirtualPort().Close() }
 
 func (b winBackend) Ports() ([]string, []string, error) {
 	ins, _, outs, _ := winPorts()
+	ins = append(ins, bluetooth.ports()...)
 	if state, _ := b.Virtual(); state == "ok" {
 		outs = append([]string{VirtualOut}, outs...)
 	}
@@ -156,56 +157,115 @@ func midiInProc(h, msg, inst, p1, p2 uintptr) uintptr {
 	return 0
 }
 
-type winSession struct {
-	hin, hout uintptr
-	virtual   *virtualPort // output, instead of hout
-	key       uintptr
-	q         chan winMessage
-	done      chan struct{}
-	once      sync.Once
+// winOutput sends to a port of Windows, or to our own one.
+type winOutput struct {
+	handle  uintptr
+	virtual *virtualPort // instead of handle
 }
 
-var nextKey uintptr = 1
-
-func (winBackend) Open(in, out string, recv func([]byte)) (Session, error) {
-	var virtual *virtualPort
-	if out == VirtualOut {
-		// First of all, so that the DAW finds the port even while the instrument is away.
-		virtual = getVirtualPort()
-		created, err := virtual.Open()
+func openOutput(name string) (*winOutput, error) {
+	if name == VirtualOut {
+		v := getVirtualPort()
+		created, err := v.Open()
 		if err != nil {
 			return nil, err
 		}
 		if created {
 			time.Sleep(700 * time.Millisecond) // until Windows has numbered the ports again
 		}
+		return &winOutput{virtual: v}, nil
 	}
-	ins, inIDs, outs, outIDs := winPorts()
-	ii, oi := indexOf(ins, in), indexOf(outs, out)
-	if ii < 0 {
+	_, _, outs, ids := winPorts()
+	i := indexOf(outs, name)
+	if i < 0 {
+		return nil, fmt.Errorf("output port not found: %s", name)
+	}
+	o := &winOutput{}
+	if r, _, _ := pMidiOutOpen.Call(uintptr(unsafe.Pointer(&o.handle)), ids[i], 0, 0, 0); r != 0 {
+		return nil, fmt.Errorf("cannot open output %q (error %d) - is another program using it?", name, r)
+	}
+	return o, nil
+}
+
+func (o *winOutput) Send(b []byte) {
+	if len(b) == 0 {
+		return
+	}
+	if o.virtual != nil {
+		o.virtual.Send(b)
+		return
+	}
+	var m uint32
+	for i := 0; i < len(b) && i < 3; i++ {
+		m |= uint32(b[i]) << (8 * i)
+	}
+	pMidiOutShortMsg.Call(o.handle, uintptr(m))
+}
+
+func (o *winOutput) Close() {
+	if o.virtual == nil { // our own port stays until the program ends
+		pMidiOutReset.Call(o.handle)
+		pMidiOutClose.Call(o.handle)
+	}
+}
+
+// bleSession plays from a Bluetooth instrument.
+type bleSession struct {
+	*winOutput
+	in   *bleInput
+	once sync.Once
+}
+
+// Link says whether the instrument is there: "" yes, or what is being done about it.
+func (s *bleSession) Link() string { return s.in.Link() }
+
+func (s *bleSession) Close() {
+	s.once.Do(func() { s.in.Close(); s.winOutput.Close() })
+}
+
+// winSession plays from a port of Windows.
+type winSession struct {
+	*winOutput
+	hin  uintptr
+	key  uintptr
+	q    chan winMessage
+	done chan struct{}
+	once sync.Once
+}
+
+var nextKey uintptr = 1
+
+func (winBackend) Open(in, out string, recv func([]byte)) (Session, error) {
+	// The output first, so that the DAW finds our port even while the instrument is away.
+	output, err := openOutput(out)
+	if err != nil {
+		return nil, err
+	}
+	if d, ok := bluetooth.find(in); ok {
+		return &bleSession{winOutput: output, in: newBleInput(d, recv)}, nil
+	}
+	s, err := openPort(in, output, recv)
+	if err != nil {
+		output.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func openPort(in string, output *winOutput, recv func([]byte)) (*winSession, error) {
+	ins, ids, _, _ := winPorts()
+	i := indexOf(ins, in)
+	if i < 0 {
 		return nil, fmt.Errorf("input port not found: %s", in)
 	}
-	if oi < 0 && virtual == nil {
-		return nil, fmt.Errorf("output port not found: %s", out)
-	}
 	cbOnce.Do(func() { cbPtr = syscall.NewCallback(midiInProc) })
-	s := &winSession{virtual: virtual, q: make(chan winMessage, 4096), done: make(chan struct{})}
-
-	if virtual == nil {
-		if r, _, _ := pMidiOutOpen.Call(uintptr(unsafe.Pointer(&s.hout)), outIDs[oi], 0, 0, 0); r != 0 {
-			return nil, fmt.Errorf("cannot open output %q (error %d) - is another program using it?", out, r)
-		}
-	}
+	s := &winSession{winOutput: output, q: make(chan winMessage, 4096), done: make(chan struct{})}
 	cbMu.Lock()
 	s.key = nextKey
 	nextKey++
 	cbTargets[s.key] = s.q
 	cbMu.Unlock()
-	r := s.openInput(in, ins, inIDs, ii)
-	if r != 0 {
-		if virtual == nil {
-			pMidiOutClose.Call(s.hout)
-		}
+	if r := s.openInput(in, ins, ids, i); r != 0 {
 		cbMu.Lock()
 		delete(cbTargets, s.key)
 		cbMu.Unlock()
@@ -232,7 +292,7 @@ func (winBackend) Open(in, out string, recv func([]byte)) (Session, error) {
 			}
 		}
 	}()
-	r, _, _ = pMidiInStart.Call(s.hin)
+	r, _, _ := pMidiInStart.Call(s.hin)
 	virtualLog("input started: %d", r)
 	return s, nil
 }
@@ -265,21 +325,6 @@ func (s *winSession) openInput(name string, ins []string, ids []uintptr, i int) 
 	}
 }
 
-func (s *winSession) Send(b []byte) {
-	if len(b) == 0 {
-		return
-	}
-	if s.virtual != nil {
-		s.virtual.Send(b)
-		return
-	}
-	var m uint32
-	for i := 0; i < len(b) && i < 3; i++ {
-		m |= uint32(b[i]) << (8 * i)
-	}
-	pMidiOutShortMsg.Call(s.hout, uintptr(m))
-}
-
 func (s *winSession) Close() {
 	s.once.Do(func() {
 		pMidiInStop.Call(s.hin)
@@ -289,9 +334,6 @@ func (s *winSession) Close() {
 		delete(cbTargets, s.key)
 		cbMu.Unlock()
 		close(s.done)
-		if s.virtual == nil { // our own port stays until the program ends
-			pMidiOutReset.Call(s.hout)
-			pMidiOutClose.Call(s.hout)
-		}
+		s.winOutput.Close()
 	})
 }

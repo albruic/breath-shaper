@@ -23,3 +23,17 @@ func (*virtualPort) Close()      {}
 func ownPort(name, path string) bool { return false }
 
 func virtualLog(string, ...any) {}
+
+// Bluetooth instruments: only in the 64-bit Intel/AMD version too.
+
+type bluetoothDevice struct{}
+type bluetoothList struct{}
+type bleInput struct{}
+
+var bluetooth bluetoothList
+
+func (bluetoothList) ports() []string                          { return nil }
+func (bluetoothList) find(string) (d bluetoothDevice, ok bool) { return }
+func newBleInput(bluetoothDevice, func([]byte)) *bleInput      { return &bleInput{} }
+func (*bleInput) Link() string                                 { return "" }
+func (*bleInput) Close()                                       {}

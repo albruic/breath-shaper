@@ -26,7 +26,7 @@ import (
 	"time"
 )
 
-const Version = "2.2.0-test3"
+const Version = "2.2.0-test4"
 
 //go:embed ui
 var uiFiles embed.FS
@@ -112,6 +112,10 @@ func (a *App) state() map[string]any {
 	ins, outs, err := a.backend.Ports()
 	a.mu.Lock()
 	running, status := a.running, a.status
+	link := ""
+	if s, ok := a.sess.(interface{ Link() string }); ok {
+		link = s.Link()
+	}
 	a.mu.Unlock()
 	st := map[string]any{
 		"version": Version, "os": runtime.GOOS,
@@ -121,6 +125,14 @@ func (a *App) state() map[string]any {
 	}
 	if err != nil {
 		st["portError"] = err.Error()
+	}
+	if b, ok := a.backend.(interface{ Bluetooth() string }); ok {
+		// Windows: the program looks for Bluetooth instruments itself. The page knows these
+		// answers from the Android version.
+		st["bluetooth"], st["bt"], st["status_key"], st["status_arg"] = true, b.Bluetooth(), "", ""
+		if link != "" {
+			st["running"], st["status_key"], st["status_arg"] = false, link, a.proc.Settings().InPort
+		}
 	}
 	if b, ok := a.backend.(interface{ Virtual() (string, string) }); ok {
 		// Windows: can the program create its own port, and otherwise why not?
@@ -217,6 +229,12 @@ func (a *App) routes() http.Handler {
 	})
 	mux.HandleFunc("/api/stop", func(w http.ResponseWriter, r *http.Request) {
 		a.stop()
+		writeJSON(w, a.state())
+	})
+	mux.HandleFunc("/api/bluetooth", func(w http.ResponseWriter, r *http.Request) {
+		if b, ok := a.backend.(interface{ SearchBluetooth() }); ok && r.Method == http.MethodPost {
+			b.SearchBluetooth()
+		}
 		writeJSON(w, a.state())
 	})
 	mux.HandleFunc("/api/quit", func(w http.ResponseWriter, r *http.Request) {
