@@ -18,7 +18,7 @@ Autres langues : [English](README.md) · [Español](LEEME.md)
 - **Instruments Bluetooth sous Windows**, sans autre programme.
 - **Application Android** (USB et Bluetooth).
 - **Attente à l'attaque** : les notes détachées reçoivent la force de la vraie attaque, au lieu d'une valeur presque aléatoire, et les notes parasites en fin de note disparaissent.
-- **17 exemples** comme points de départ (piano, basse, vent, cordes, synthé…), et **vos propres réglages enregistrés** sous forme de boutons, un par son.
+- **18 exemples** comme points de départ (piano, basse, vent, cordes, synthé…), et **vos propres réglages enregistrés** sous forme de boutons, un par son.
 - **Octave et transposition**.
 - **Canal et filtre de sortie** : choix du canal MIDI, blocage des notes, des changements de programme, du pitch bend, de l'aftertouch ou de numéros de CC.
 
@@ -133,7 +133,7 @@ Pas encore disponible.
 
 - **Partir d'un exemple** : choisissez le type de son que vous jouez (piano, basse électrique, vent, cordes, nappe…). Breath Shaper charge des réglages qui lui conviennent. En Bluetooth, les notes attendent un peu moins, pour compenser le retard. Les exemples sont des points de départ : essayez-en plusieurs et ajustez **à l'oreille**.
 - **Enregistrer** : tapez un nom et appuyez sur **Enregistrer**. Vos réglages deviennent un bouton, un par son. Après un changement, appuyez sur **Mettre à jour** pour le garder.
-- **Neutre** : le souffle et la vélocité passent sans modification. À utiliser avec les synthés déjà conçus pour les instruments à vent. Même là, l'exemple *Vents* vaut un essai : beaucoup de ces presets réagissent mieux ainsi.
+- **Neutre** : le souffle et la vélocité passent sans modification. À utiliser avec les synthés déjà conçus pour les instruments à vent. Même là, l'exemple *Presets pour contrôleurs à vent* vaut un essai : beaucoup d'entre eux réagissent mieux ainsi.
 
 ### Hauteur
 

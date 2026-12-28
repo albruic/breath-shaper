@@ -18,7 +18,7 @@ Otros idiomas: [English](README.md) · [Français](LISEZ-MOI.md)
 - **Instrumentos Bluetooth en Windows**, sin ningún otro programa.
 - **Aplicación para Android** (USB y Bluetooth).
 - **Espera en el ataque**: las notas sueltas reciben la fuerza del ataque real, en lugar de un valor casi al azar, y desaparecen las notas parásitas al final de la nota.
-- **17 ejemplos** como punto de partida (piano, bajo, vientos, cuerdas, sintetizador…), y **tus propios ajustes guardados** como botones, uno por sonido.
+- **18 ejemplos** como punto de partida (piano, bajo, vientos, cuerdas, sintetizador…), y **tus propios ajustes guardados** como botones, uno por sonido.
 - **Octava y transposición**.
 - **Canal y filtro de salida**: elige el canal MIDI y bloquea notas, cambios de programa, pitch bend, aftertouch o números de CC.
 
@@ -133,7 +133,7 @@ Todavía no disponible.
 
 - **Partir de un ejemplo**: elige el tipo de sonido que tocas (piano, bajo eléctrico, vientos, cuerdas, pad…). Breath Shaper carga unos ajustes adecuados. Por Bluetooth, las notas esperan un poco menos, para compensar el retraso. Los ejemplos son puntos de partida: prueba varios y ajústalos **de oído**.
 - **Guardar**: escribe un nombre y pulsa **Guardar**. Tus ajustes se convierten en un botón, uno por sonido. Después de un cambio, pulsa **Guardar cambios** para conservarlo.
-- **Neutro**: el soplo y la velocidad pasan sin cambios. Úsalo con los sintetizadores ya pensados para instrumentos de viento. Incluso ahí merece la pena probar el ejemplo *Vientos*: muchos de esos presets responden mejor con él.
+- **Neutro**: el soplo y la velocidad pasan sin cambios. Úsalo con los sintetizadores ya pensados para instrumentos de viento. Incluso ahí merece la pena probar el ejemplo *Presets para controladores de viento*: muchos de ellos responden mejor con él.
 
 ### Altura
 

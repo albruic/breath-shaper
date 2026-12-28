@@ -18,7 +18,7 @@ Other languages: [Français](LISEZ-MOI.md) · [Español](LEEME.md)
 - **Bluetooth instruments on Windows**, without any other program.
 - **Android app** (USB and Bluetooth).
 - **Attack wait**: detached notes get the strength of the real attack instead of an almost random one, and stray notes at the end of a note disappear.
-- **17 examples** to start from (piano, bass, wind, strings, synth…), and **your own settings saved** as buttons, one per sound.
+- **18 examples** to start from (piano, bass, wind, strings, synth…), and **your own settings saved** as buttons, one per sound.
 - **Octave and transposition**.
 - **Output channel and filter**: choose the MIDI channel, and block notes, program changes, pitch bend, aftertouch or CC numbers.
 
@@ -133,7 +133,7 @@ Not available yet.
 
 - **Start from an example**: choose the kind of sound you play (piano, electric bass, wind, strings, pad…). Breath Shaper loads settings that suit it. Over Bluetooth the notes wait a little less, to make up for the delay. The examples are starting points: try several and adjust them **by ear**.
 - **Save**: type a name and press **Save**. Your settings become a button, one per sound. After a change, press **Update** to keep it.
-- **Neutral**: breath and velocity go through unchanged. Use it for synths already made for wind controllers. Even there, the *Wind* example is worth a try: many of these presets respond better with it.
+- **Neutral**: breath and velocity go through unchanged. Use it for synths already made for wind controllers. Even there, the example *Presets made for wind controllers* is worth a try: many of them respond better with it.
 
 ### Pitch
 
