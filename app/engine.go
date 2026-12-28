@@ -33,6 +33,8 @@ type Settings struct {
 	AttackMs       int     `json:"attack_ms"` // 0 = off
 	Lang           string  `json:"lang"`
 
+	Transpose       int    `json:"transpose"`   // semitones, -11..11
+	Octave          int    `json:"octave"`      // -4..4
 	OutChannel      int    `json:"out_channel"` // 0 = same as the instrument, 1..16
 	BlockProgram    bool   `json:"block_program"`
 	BlockBend       bool   `json:"block_bend"`
@@ -84,6 +86,8 @@ func (s *Settings) Sanitize() {
 	s.VelMax = clampi(s.VelMax, 1, 127)
 	s.VelCurve = clampf(s.VelCurve, 0.05, 8)
 	s.AttackMs = clampi(s.AttackMs, 0, 200)
+	s.Transpose = clampi(s.Transpose, -11, 11)
+	s.Octave = clampi(s.Octave, -4, 4)
 	s.OutChannel = clampi(s.OutChannel, 0, 16)
 	s.BlockCC = formatCCs(parseCCs(s.BlockCC))
 	s.KeepFrom, s.KeepTo = clampi(s.KeepFrom, -1, 127), clampi(s.KeepTo, -1, 127)
@@ -137,6 +141,7 @@ func formatCCs(set [120]bool) string {
 // outFilter is the output channel and what does not go through, ready for use.
 type outFilter struct {
 	channel                   int
+	shift                     int // semitones
 	program, bend, aftertouch bool
 	cc                        [120]bool
 	notes                     bool
@@ -202,7 +207,7 @@ type Monitor struct {
 	VelOut    int `json:"vel_out"`
 	Notes     int `json:"notes"`
 
-	Note  [2]int `json:"note"`  // last note received (-1: none yet), blocked
+	Note  [2]int `json:"note"`  // last note received (-1: none yet), 1 = blocked, 2 = out of range once transposed
 	Other [4]int `json:"other"` // last message that is neither a note nor the breath: status, 2 values, blocked
 }
 
@@ -266,6 +271,13 @@ func (p *Processor) send(b []byte) {
 	if p.out == nil {
 		return
 	}
+	if kind := b[0] & 0xF0; p.filter.shift != 0 && (kind == 0x80 || kind == 0x90 || kind == 0xA0) {
+		n := int(b[1]) + p.filter.shift
+		if n < 0 || n > 127 {
+			return
+		}
+		b = []byte{b[0], byte(n), b[2]}
+	}
 	if p.filter.channel > 0 && b[0] < 0xF0 {
 		b = append([]byte{b[0]&0xF0 | byte(p.filter.channel-1)}, b[1:]...)
 	}
@@ -276,17 +288,17 @@ func (p *Processor) send(b []byte) {
 // notes and controllers on the old channel, a bend that is now blocked...
 func (p *Processor) updateFilter() {
 	s := &p.S
-	next := outFilter{s.OutChannel, s.BlockProgram, s.BlockBend, s.BlockAftertouch, parseCCs(s.BlockCC), s.BlockNotes, s.KeepFrom, s.KeepTo, [len(restCCs)]bool{}, s.CopyAftertouch}
+	next := outFilter{s.OutChannel, s.Transpose + 12*s.Octave, s.BlockProgram, s.BlockBend, s.BlockAftertouch, parseCCs(s.BlockCC), s.BlockNotes, s.KeepFrom, s.KeepTo, [len(restCCs)]bool{}, s.CopyAftertouch}
 	for i, r := range restCCs {
 		next.moved[i] = s.BreathCCOut == r[0] || r[0] == 7 && s.CopyCC7 || r[0] == 11 && s.CopyCC11
 	}
 	if next == p.filter {
 		return
 	}
-	moved := next.channel != p.filter.channel
+	moved, shifted := next.channel != p.filter.channel, next.shift != p.filter.shift
 	for ch := 0; ch < 16; ch++ {
 		for n := 0; n < 128; n++ {
-			if k := [2]byte{byte(ch), byte(n)}; p.playing[k] && (moved || next.note(n)) {
+			if k := [2]byte{byte(ch), byte(n)}; p.playing[k] && (moved || shifted || next.note(n)) {
 				p.send([]byte{byte(0x80 | ch), byte(n), 0})
 				delete(p.playing, k)
 			}
@@ -435,6 +447,9 @@ func (p *Processor) Handle(msg []byte) {
 		if p.filter.note(d1) {
 			p.mon.Note[1] = 1
 			return
+		}
+		if n := d1 + p.filter.shift; n < 0 || n > 127 {
+			p.mon.Note[1] = 2
 		}
 		if p.mustWait(d2) {
 			p.pending = append(p.pending, [3]byte{msg[0], msg[1], msg[2]})

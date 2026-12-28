@@ -15,6 +15,7 @@ for _ in range(int(sys.argv[2])):
             "vel_mode": lambda: r.choice(["curve", "fixed", "breath", "breath", "odd"]),
             "vel_fixed": lambda: i(0, 130), "vel_min": lambda: i(0, 127), "vel_max": lambda: i(0, 127),
             "attack_ms": lambda: r.choice([0, 0, 5, 12, 30, 300]),
+            "transpose": lambda: r.choice([0, 0, -2, 3, 7, -30]), "octave": lambda: r.choice([0, 0, -1, 1, 4, -4, -9]),
             "out_channel": lambda: r.choice([0, 0, 0, 1, 2, 16, 40]), "block_program": lambda: r.random() < .5,
             "block_bend": lambda: r.random() < .3, "block_aftertouch": lambda: r.random() < .3,
             "block_notes": lambda: r.random() < .3, "keep_from": lambda: r.choice([-1, -9, 61, 64, 65, 200]), "keep_to": lambda: r.choice([-1, 60, 63, 66, 127]),

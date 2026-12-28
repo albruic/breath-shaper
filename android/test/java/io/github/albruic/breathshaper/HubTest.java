@@ -289,13 +289,25 @@ public class HubTest {
         Thread.sleep(40);
         check(heard.toString().equals("[b0024d]"), "breath only");
         set("{\"keep_from\":72,\"keep_to\":60}");
+        Thread.sleep(30); // the breath is sent again after a change
         heard.clear();
         cl.play(0x90, 59, 127); cl.play(0x90, 60, 127); cl.play(0x80, 60, 0); cl.play(0x80, 59, 0); cl.play(0x90, 73, 127);
         Thread.sleep(40);
-        check(heard.toString().equals("[903c7f, 803c00]"), "60 to 72 only");
+        check(heard.toString().equals("[903c7f, 803c00]"), "60 to 72 only: " + heard);
         check(hub.settingsJson().getInt("keep_from") == 60 && hub.monitor().getJSONArray("note").getInt(1) == 1, "shown and saved");
         set("{\"block_notes\":false,\"keep_from\":-1}");
         cl.play(0x80, 73, 0);
+
+        test("transpose and octave");
+        set("{\"transpose\":-2,\"octave\":-2}");
+        Thread.sleep(30);
+        heard.clear();
+        cl.play(0x90, 52, 127);
+        Thread.sleep(30);
+        set("{\"transpose\":0,\"octave\":0}");
+        cl.play(0x80, 52, 0);
+        Thread.sleep(40);
+        check(heard.get(0).equals("901a7f") && heard.contains("801a00"), "26 starts and ends: " + heard);
 
         test("the synth app leaves and returns");
         synthLeaves();

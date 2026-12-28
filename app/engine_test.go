@@ -356,3 +356,33 @@ func TestVolumeRests(t *testing.T) {
 		t.Fatalf("%v", g)
 	}
 }
+
+func TestTranspose(t *testing.T) {
+	p, r := newP(func(s *Settings) {})
+	p.Update(func(s *Settings) { s.Transpose, s.Octave, s.BlockNotes, s.KeepFrom, s.KeepTo = -2, -2, true, 20, 100 })
+	for _, m := range [][]byte{{0x90, 52, 90}, {0xA0, 52, 9}, {0xB0, 74, 52}, {0xE0, 52, 52}, {0x90, 19, 90}, {0x90, 25, 90}, {0x80, 25, 0}, {0x90, 64, 90}} {
+		p.Handle(m)
+	}
+	if n := p.Monitor().Note; n != [2]int{64, 0} {
+		t.Fatal(n)
+	}
+	p.Update(func(s *Settings) { s.Octave = 1 }) // the notes that sound end where they were
+	p.Handle([]byte{0x80, 52, 0})
+	p.Handle([]byte{0x90, 100, 90})
+	p.Handle([]byte{0x80, 100, 0})
+	want := [][]byte{{0x90, 26, 90}, {0xA0, 26, 9}, {0xB0, 74, 52}, {0xE0, 52, 52}, {0x90, 38, 90}, {0x80, 26, 0}, {0x80, 38, 0},
+		{0x80, 62, 0}, {0x90, 110, 90}, {0x80, 110, 0}}
+	if len(r.msgs) != len(want) {
+		t.Fatalf("%v", r.msgs)
+	}
+	for i := range want {
+		if string(r.msgs[i]) != string(want[i]) {
+			t.Fatalf("%d: %v", i, r.msgs)
+		}
+	}
+	p.Update(func(s *Settings) { s.Octave = 4 })
+	p.Handle([]byte{0x90, 100, 90})
+	if n := p.Monitor().Note; n != [2]int{100, 2} || len(r.msgs) != len(want) {
+		t.Fatal(n, r.msgs)
+	}
+}

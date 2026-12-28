@@ -28,6 +28,7 @@ final class Engine {
         boolean copy_cc11, copy_cc7, copy_aftertouch;
         int vel_fixed = 100, vel_min = 1, vel_max = 127;
         int attack_ms = 0; // 0 = off
+        int transpose = 0, octave = 0; // semitones -11..11, octaves -4..4
         int out_channel = 0; // 0 = same as the instrument, 1..16
         boolean block_program, block_bend, block_aftertouch;
         String block_cc = ""; // "1, 64, 102-119"
@@ -51,6 +52,8 @@ final class Engine {
             vel_max = clamp(vel_max, 1, 127);
             vel_curve = clamp(vel_curve, 0.05, 8);
             attack_ms = clamp(attack_ms, 0, 200);
+            transpose = clamp(transpose, -11, 11);
+            octave = clamp(octave, -4, 4);
             out_channel = clamp(out_channel, 0, 16);
             block_cc = formatCCs(parseCCs(block_cc));
             keep_from = clamp(keep_from, -1, 127);
@@ -169,7 +172,7 @@ final class Engine {
         int breathIn, breathOut, velIn, velOut, notes;
         /** Last message that is neither a note nor the breath: status, 2 values, blocked. */
         int[] other = new int[4];
-        /** Last note received (-1: none yet), blocked. */
+        /** Last note received (-1: none yet), 1 = blocked, 2 = out of range once transposed. */
         int[] note = {-1, 0};
     }
 
@@ -196,7 +199,7 @@ final class Engine {
 
         // Output channel and filter as applied, with what the instrument has left in use, by its
         // own channel
-        private int outChannel;
+        private int outChannel, shift; // shift in semitones
         private boolean noProgram, noBend, noAftertouch;
         private boolean[] noCC = new boolean[120];
         private boolean noNotes;
@@ -266,6 +269,13 @@ final class Engine {
 
         private void send(byte... b) {
             if (out == null) return;
+            int kind = b[0] & 0xF0;
+            if (shift != 0 && (kind == 0x80 || kind == 0x90 || kind == 0xA0)) {
+                int n = (b[1] & 0xFF) + shift;
+                if (n < 0 || n > 127) return;
+                b = b.clone();
+                b[1] = (byte) n;
+            }
             if (outChannel > 0 && (b[0] & 0xFF) < 0xF0) {
                 b = b.clone();
                 b[0] = (byte) (b[0] & 0xF0 | outChannel - 1);
@@ -283,13 +293,15 @@ final class Engine {
                 int n = REST_CCS[i][0];
                 moves[i] = s.breath_cc_out == n || n == 7 && s.copy_cc7 || n == 11 && s.copy_cc11;
             }
-            if (!moved && s.block_program == noProgram && s.block_bend == noBend
+            int newShift = s.transpose + 12 * s.octave;
+            boolean shifted = newShift != shift;
+            if (!moved && !shifted && s.block_program == noProgram && s.block_bend == noBend
                     && s.block_aftertouch == noAftertouch && Arrays.equals(cc, noCC)
                     && Arrays.equals(moves, breathMoves) && s.copy_aftertouch == breathPresses
                     && s.block_notes == noNotes && s.keep_from == keepFrom && s.keep_to == keepTo) return;
             for (int ch = 0; ch < 16; ch++) {
                 for (int n = 0; n < 128; n++) {
-                    if ((moved || noteBlocked(n, s.block_notes, s.keep_from, s.keep_to)) && playing.remove(ch << 8 | n)) {
+                    if ((moved || shifted || noteBlocked(n, s.block_notes, s.keep_from, s.keep_to)) && playing.remove(ch << 8 | n)) {
                         send((byte) (0x80 | ch), (byte) n, (byte) 0);
                     }
                 }
@@ -313,6 +325,7 @@ final class Engine {
             breathMoves = moves;
             breathPresses = s.copy_aftertouch;
             outChannel = s.out_channel;
+            shift = newShift;
             noProgram = s.block_program;
             noBend = s.block_bend;
             noAftertouch = s.block_aftertouch;
@@ -395,7 +408,7 @@ final class Engine {
             }
             if (kind == 0x90 && d2 > 0) {
                 boolean b = noteBlocked(d1, noNotes, keepFrom, keepTo);
-                mon.note = new int[] {d1, b ? 1 : 0};
+                mon.note = new int[] {d1, b ? 1 : d1 + shift < 0 || d1 + shift > 127 ? 2 : 0};
                 if (b) return;
                 if (mustWait(d2)) {
                     pending.add(new byte[] {msg[0], msg[1], msg[2]});

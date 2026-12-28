@@ -184,6 +184,8 @@ final class Hub {
         s.vel_min = j.optInt("vel_min", s.vel_min);
         s.vel_max = j.optInt("vel_max", s.vel_max);
         s.vel_curve = j.optDouble("vel_curve", s.vel_curve);
+        s.transpose = j.optInt("transpose", s.transpose);
+        s.octave = j.optInt("octave", s.octave);
         s.out_channel = j.optInt("out_channel", s.out_channel);
         s.block_program = j.optBoolean("block_program", s.block_program);
         s.block_bend = j.optBoolean("block_bend", s.block_bend);
@@ -211,6 +213,7 @@ final class Hub {
                         .put("copy_aftertouch", s.copy_aftertouch)
                         .put("vel_fixed", s.vel_fixed).put("vel_min", s.vel_min)
                         .put("vel_max", s.vel_max).put("vel_curve", s.vel_curve)
+                        .put("transpose", s.transpose).put("octave", s.octave)
                         .put("out_channel", s.out_channel).put("block_program", s.block_program)
                         .put("block_bend", s.block_bend).put("block_aftertouch", s.block_aftertouch)
                         .put("block_cc", s.block_cc).put("block_notes", s.block_notes)
