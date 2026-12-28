@@ -289,7 +289,7 @@ const T = {
     tip_out_max: "Highest value sent. Lower it to limit the maximum level or brightness.",
     tip_smoothing_ms: "Smooths quick breath changes (0 = off). Does not delay velocity.",
     tip_cc11: "For instruments that react to Expression (CC11) instead of Breath.",
-    tip_cc7: "Moves the track volume with your breath. For apps that ignore CC2, such as BandLab; otherwise best left off.",
+    tip_cc7: "Moves the track volume with your breath. For apps that ignore CC2, such as BandLab; otherwise best left off (in Reason it also moves the metronome).",
     tip_at: "For presets that use aftertouch as expression.",
     tip_m_curve: "Keeps the velocity of your instrument (the accent) and reshapes it with min, max and curve.",
     tip_m_fixed: "Every note gets the same velocity.",
@@ -370,7 +370,7 @@ const T = {
     tip_out_max: "Plus grande valeur envoyée. Baissez-la pour limiter le niveau ou la brillance maximum.",
     tip_smoothing_ms: "Adoucit les variations rapides du souffle (0 = désactivé). Ne retarde pas la vélocité.",
     tip_cc11: "Pour les instruments qui réagissent à l’Expression (CC11) plutôt qu’au souffle.",
-    tip_cc7: "Fait bouger le volume de la piste avec le souffle. Pour les applis qui ignorent le CC2, comme BandLab ; sinon, mieux vaut le laisser désactivé.",
+    tip_cc7: "Fait bouger le volume de la piste avec le souffle. Pour les applis qui ignorent le CC2, comme BandLab ; sinon, mieux vaut le laisser désactivé (dans Reason, il fait aussi varier le métronome).",
     tip_at: "Pour les presets qui utilisent l’aftertouch comme expression.",
     tip_m_curve: "Garde la vélocité de votre instrument (l’accent) et la remodèle avec min, max et courbe.",
     tip_m_fixed: "Toutes les notes ont la même vélocité.",
@@ -451,7 +451,7 @@ const T = {
     tip_out_max: "Valor máximo enviado. Bájalo para limitar el nivel o el brillo máximo.",
     tip_smoothing_ms: "Suaviza los cambios rápidos del soplo (0 = desactivado). No retrasa la velocidad.",
     tip_cc11: "Para instrumentos que reaccionan a la Expresión (CC11) en lugar del soplo.",
-    tip_cc7: "Mueve el volumen de la pista con el soplo. Para apps que ignoran el CC2, como BandLab; si no, es mejor dejarlo desactivado.",
+    tip_cc7: "Mueve el volumen de la pista con el soplo. Para apps que ignoran el CC2, como BandLab; si no, es mejor dejarlo desactivado (en Reason también cambia el metrónomo).",
     tip_at: "Para presets que usan el aftertouch como expresión.",
     tip_m_curve: "Conserva la velocidad de tu instrumento (el acento) y la remodela con mín., máx. y curva.",
     tip_m_fixed: "Todas las notas tienen la misma velocidad.",
@@ -597,7 +597,7 @@ const EXAMPLES = [ // mode, min, max, curve | breath curve, out min | USB: wait,
 const exampleList = EXAMPLES.flatMap(g => g.slice(1));
 function exampleValues([, mode, min, max, vc, curve, floor, wait, smooth, btWait, btMin, btSmooth, octave], bt) {
   return { in_min: 4, in_max: 127, curve, out_min: floor, out_max: 127, smoothing_ms: bt ? btSmooth : smooth,
-    breath_cc_out: 2, copy_cc11: false, copy_cc7: true, copy_aftertouch: false,
+    breath_cc_out: 2, copy_cc11: false, copy_cc7: OS === "android", copy_aftertouch: false, // phone apps often ignore CC2; a DAW does not
     vel_mode: mode, vel_fixed: max, vel_min: bt ? btMin : min, vel_max: max, vel_curve: vc, attack_ms: bt ? btWait : wait, octave: octave || 0 };
 }
 let example = "", linkPort = null; // the example loaded last, if nothing else was chosen since
