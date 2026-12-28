@@ -141,7 +141,13 @@ type outFilter struct {
 	cc                        [120]bool
 	notes                     bool
 	keepFrom, keepTo          int
+	moved                     [len(restCCs)]bool // which of restCCs the breath moves
+	pressure                  bool               // the breath is also sent as aftertouch
 }
+
+// restCCs are the controllers that would silence or colour a sound if they stayed where the
+// breath left them, with their resting value: volume, expression, modulation.
+var restCCs = [...][2]int{{7, 100}, {11, 127}, {1, 0}}
 
 func (f *outFilter) note(n int) bool {
 	return f.notes && (n < f.keepFrom || n > f.keepTo || f.keepFrom < 0)
@@ -238,6 +244,16 @@ func NewProcessor(s Settings) *Processor {
 
 func (p *Processor) SetOutput(f func([]byte)) {
 	p.mu.Lock()
+	if p.out != nil { // leave the synth as it was
+		for ch := 0; ch < 16; ch++ {
+			for n := 0; n < 128; n++ {
+				if p.playing[[2]byte{byte(ch), byte(n)}] {
+					p.send([]byte{byte(0x80 | ch), byte(n), 0})
+				}
+			}
+		}
+		p.restBreath(&outFilter{}, true)
+	}
 	p.out = f
 	p.lastSent = map[sentKey]int{}
 	p.pending = nil
@@ -260,7 +276,10 @@ func (p *Processor) send(b []byte) {
 // notes and controllers on the old channel, a bend that is now blocked...
 func (p *Processor) updateFilter() {
 	s := &p.S
-	next := outFilter{s.OutChannel, s.BlockProgram, s.BlockBend, s.BlockAftertouch, parseCCs(s.BlockCC), s.BlockNotes, s.KeepFrom, s.KeepTo}
+	next := outFilter{s.OutChannel, s.BlockProgram, s.BlockBend, s.BlockAftertouch, parseCCs(s.BlockCC), s.BlockNotes, s.KeepFrom, s.KeepTo, [len(restCCs)]bool{}, s.CopyAftertouch}
+	for i, r := range restCCs {
+		next.moved[i] = s.BreathCCOut == r[0] || r[0] == 7 && s.CopyCC7 || r[0] == 11 && s.CopyCC11
+	}
 	if next == p.filter {
 		return
 	}
@@ -287,11 +306,27 @@ func (p *Processor) updateFilter() {
 			}
 		}
 	}
+	p.restBreath(&next, moved)
 	if moved || next.notes {
 		p.pending = nil
 	}
 	p.filter = next
 	p.lastSent = map[sentKey]int{}
+}
+
+// restBreath puts back the controllers that the breath no longer moves.
+func (p *Processor) restBreath(next *outFilter, all bool) {
+	if !p.haveBreath {
+		return
+	}
+	for i, r := range restCCs {
+		if p.filter.moved[i] && (all || !next.moved[i]) {
+			p.send([]byte{byte(0xB0 | p.channel), byte(r[0]), byte(r[1])})
+		}
+	}
+	if p.filter.pressure && (all || !next.pressure) {
+		p.send([]byte{byte(0xD0 | p.channel), 0})
+	}
 }
 
 // blocked filters what is neither a note nor the breath.

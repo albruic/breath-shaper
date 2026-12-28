@@ -107,6 +107,10 @@ final class Engine {
      * pedals. */
     private static final int[] HELD_CCS = {1, 64, 65, 66, 67, 68, 69};
 
+    /** Controllers that would silence or colour a sound if they stayed where the breath left them,
+     * with their resting value: volume, expression, modulation. */
+    private static final int[][] REST_CCS = {{7, 100}, {11, 127}, {1, 0}};
+
     /** This long without any note makes the next one the first of a phrase. */
     private static final double SILENCE_MS = 10;
 
@@ -197,6 +201,8 @@ final class Engine {
         private boolean[] noCC = new boolean[120];
         private boolean noNotes;
         private int keepFrom = -1, keepTo = -1;
+        private boolean[] breathMoves = new boolean[REST_CCS.length]; // which of REST_CCS
+        private boolean breathPresses; // the breath is also sent as aftertouch
         private boolean[] bent = new boolean[16], pressed = new boolean[16];
         private boolean[][] heldCC = new boolean[16][120];
 
@@ -207,6 +213,12 @@ final class Engine {
         }
 
         synchronized void setOutput(Out o) {
+            if (out != null) { // leave the synth as it was
+                for (int key = 0; key < 16 << 8; key++) {
+                    if (playing.contains(key)) send((byte) (0x80 | key >> 8), (byte) key, (byte) 0);
+                }
+                restBreath(new boolean[REST_CCS.length], false, true);
+            }
             out = o;
             lastSent.clear();
             pending.clear();
@@ -266,8 +278,14 @@ final class Engine {
         private void updateFilter() {
             boolean[] cc = parseCCs(s.block_cc);
             boolean moved = s.out_channel != outChannel;
+            boolean[] moves = new boolean[REST_CCS.length];
+            for (int i = 0; i < moves.length; i++) {
+                int n = REST_CCS[i][0];
+                moves[i] = s.breath_cc_out == n || n == 7 && s.copy_cc7 || n == 11 && s.copy_cc11;
+            }
             if (!moved && s.block_program == noProgram && s.block_bend == noBend
                     && s.block_aftertouch == noAftertouch && Arrays.equals(cc, noCC)
+                    && Arrays.equals(moves, breathMoves) && s.copy_aftertouch == breathPresses
                     && s.block_notes == noNotes && s.keep_from == keepFrom && s.keep_to == keepTo) return;
             for (int ch = 0; ch < 16; ch++) {
                 for (int n = 0; n < 128; n++) {
@@ -290,7 +308,10 @@ final class Engine {
                     }
                 }
             }
+            restBreath(moves, s.copy_aftertouch, moved);
             if (moved || s.block_notes) pending.clear();
+            breathMoves = moves;
+            breathPresses = s.copy_aftertouch;
             outChannel = s.out_channel;
             noProgram = s.block_program;
             noBend = s.block_bend;
@@ -300,6 +321,17 @@ final class Engine {
             keepFrom = s.keep_from;
             keepTo = s.keep_to;
             lastSent.clear();
+        }
+
+        /** Puts back the controllers that the breath no longer moves. */
+        private void restBreath(boolean[] moves, boolean presses, boolean all) {
+            if (!haveBreath) return;
+            for (int i = 0; i < REST_CCS.length; i++) {
+                if (breathMoves[i] && (all || !moves[i])) {
+                    send((byte) (0xB0 | channel), (byte) REST_CCS[i][0], (byte) REST_CCS[i][1]);
+                }
+            }
+            if (breathPresses && (all || !presses)) send((byte) (0xD0 | channel), (byte) 0);
         }
 
         private static boolean noteBlocked(int n, boolean block, int from, int to) {

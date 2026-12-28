@@ -245,6 +245,7 @@ const T = {
     b_notes: "Notes", k_from: "except from", k_to: "to", k_none: "no exception", n_last: "Last note received:", n_none: "none yet", n_blocked: "blocked", n_sent: "passed on",
     o_last: "Last other message received:", o_none: "none yet", o_prog: "Program change", o_ch: "channel", o_blocked: "blocked", o_sent: "passed on",
     presets: "Saved settings", p_save: "Save", p_update: "Update", p_name: "Name (e.g. Piano)",
+    neutralName: "Neutral", p_neutral: "Neutral: the signal goes through unchanged, for synths already made for wind controllers.", ex_drums: "Percussion",
     ex_try: "Examples to try:", ex_add: "Add", ex_del: "Remove", ex_piano: "Piano", ex_epiano: "Electric piano", ex_guitar: "Guitar", ex_bass: "Bass",
     ex_wind: "Wind", ex_violin: "Violin", ex_lead: "Synth lead", ex_pad: "Pad",
     p_none: "Nothing saved yet. Set up a sound, type a name, then press Save.",
@@ -312,6 +313,7 @@ const T = {
     b_notes: "Notes", k_from: "sauf de", k_to: "à", k_none: "aucune exception", n_last: "Dernière note reçue :", n_none: "aucune pour l’instant", n_blocked: "bloquée", n_sent: "transmise",
     o_last: "Dernier autre message reçu :", o_none: "aucun pour l’instant", o_prog: "Changement de programme", o_ch: "canal", o_blocked: "bloqué", o_sent: "transmis",
     presets: "Réglages enregistrés", p_save: "Enregistrer", p_update: "Mettre à jour", p_name: "Nom (ex. Piano)",
+    neutralName: "Neutre", p_neutral: "Neutre : le signal passe sans changement, pour les synthés déjà conçus pour les instruments à vent.", ex_drums: "Percussion",
     ex_try: "Exemples à essayer :", ex_add: "Ajouter", ex_del: "Retirer", ex_piano: "Piano", ex_epiano: "Piano électrique", ex_guitar: "Guitare", ex_bass: "Basse",
     ex_wind: "Vent", ex_violin: "Violon", ex_lead: "Synthé solo", ex_pad: "Nappe",
     p_none: "Rien d’enregistré pour l’instant. Réglez un son, tapez un nom, puis appuyez sur Enregistrer.",
@@ -379,6 +381,7 @@ const T = {
     b_notes: "Notas", k_from: "excepto de", k_to: "a", k_none: "ninguna excepción", n_last: "Última nota recibida:", n_none: "ninguna por ahora", n_blocked: "bloqueada", n_sent: "transmitida",
     o_last: "Último otro mensaje recibido:", o_none: "ninguno por ahora", o_prog: "Cambio de programa", o_ch: "canal", o_blocked: "bloqueado", o_sent: "transmitido",
     presets: "Ajustes guardados", p_save: "Guardar", p_update: "Guardar cambios", p_name: "Nombre (p. ej. Piano)",
+    neutralName: "Neutro", p_neutral: "Neutro: la señal pasa sin cambios, para sintetizadores ya pensados para instrumentos de viento.", ex_drums: "Percusión",
     ex_try: "Ejemplos para probar:", ex_add: "Añadir", ex_del: "Quitar", ex_piano: "Piano", ex_epiano: "Piano eléctrico", ex_guitar: "Guitarra", ex_bass: "Bajo",
     ex_wind: "Viento", ex_violin: "Violín", ex_lead: "Sinte solista", ex_pad: "Pad",
     p_none: "Todavía no hay nada guardado. Ajusta un sonido, escribe un nombre y pulsa Guardar.",
@@ -476,16 +479,21 @@ function fmt(k, v) { return (k === "curve" || k === "vel_curve") ? Number(v).toF
 const SOUND_KEYS = BREATH_ROWS.concat(VEL_ROWS).map(r => r[0]).concat("breath_cc_out", "copy_cc11", "copy_cc7", "copy_aftertouch", "vel_mode");
 let chosen = "", confirmDelete = false;
 const presetList = () => Array.isArray(S.presets) ? S.presets : [];
-const findPreset = name => presetList().find(p => p.name === name);
+const NEUTRAL_NAME = " neutral"; // always there; the names typed never start with a space
+const neutralPreset = () => ({ name: NEUTRAL_NAME, values: Object.assign({}, NEUTRAL, {
+  breath_cc_out: S.breath_cc_in, copy_cc11: false, copy_cc7: false, copy_aftertouch: false,
+  vel_mode: "curve", vel_min: 1, vel_max: 127, vel_curve: 1, attack_ms: 0 }) });
+const allPresets = () => [neutralPreset()].concat(presetList());
+const findPreset = name => allPresets().find(p => p.name === name);
 const matches = p => SOUND_KEYS.every(k => !(k in p.values) || p.values[k] === S[k] || Math.abs(p.values[k] - S[k]) < 1e-6);
 
 function renderPresets() {
-  if (!findPreset(chosen)) chosen = (presetList().find(matches) || { name: "" }).name;
-  const box = $("presets"), cur = findPreset(chosen), changed = !!cur && !matches(cur);
+  if (!findPreset(chosen) || chosen === NEUTRAL_NAME && !matches(neutralPreset())) chosen = (allPresets().find(matches) || { name: "" }).name;
+  const list = allPresets(), box = $("presets"), cur = list.find(p => p.name === chosen), changed = !!cur && !matches(cur);
   box.textContent = "";
-  for (const p of presetList()) {
+  for (const p of list) {
     const b = document.createElement("button");
-    b.type = "button"; b.textContent = p.name + (p === cur && changed ? " *" : "");
+    b.type = "button"; b.textContent = (p.name === NEUTRAL_NAME ? t("neutralName") : p.name) + (p === cur && changed ? " *" : "");
     if (p === cur) b.className = changed ? "changed" : "on";
     b.onclick = () => {
       chosen = p.name; $("presetName").value = ""; confirmDelete = false;
@@ -496,11 +504,11 @@ function renderPresets() {
   }
   const say = k => t(k).replace("{0}", chosen);
   const typed = $("presetName").value.trim();
-  $("presetNote").textContent = changed ? say("p_changed") : presetList().length ? "" : t("p_none");
+  $("presetNote").textContent = changed ? say("p_changed") : (chosen === NEUTRAL_NAME ? t("p_neutral") + " " : "") + (presetList().length ? "" : t("p_none"));
   $("presetNote").hidden = !$("presetNote").textContent;
   $("presetName").placeholder = t("p_name");
   $("presetSave").textContent = t((typed ? findPreset(typed) : changed) ? "p_update" : "p_save");
-  $("presetDelete").hidden = !cur;
+  $("presetDelete").hidden = !cur || chosen === NEUTRAL_NAME;
   $("presetDelete").textContent = say(confirmDelete ? "p_sure" : "p_delete");
   $("exUSB").textContent = t(allThere(false) ? "ex_del" : "ex_add") + " USB";
   $("exBT").textContent = t(allThere(true) ? "ex_del" : "ex_add") + " Bluetooth";
@@ -514,6 +522,7 @@ const EXAMPLES = [ // mode, min, max, curve | breath curve, out min | USB: wait,
   ["ex_piano", "curve", 30, 97, 1, 1.75, 0, 15, 0, 10, 45, 0],
   ["ex_epiano", "curve", 25, 110, 1.3, 1.25, 40, 15, 0, 10, 40, 0],
   ["ex_guitar", "curve", 35, 105, 1.3, 1, 60, 15, 0, 10, 50, 0],
+  ["ex_drums", "curve", 30, 127, 1.5, 1, 110, 15, 0, 10, 45, 0], // the breath hardly moves the volume
   ["ex_bass", "curve", 50, 112, 1.2, 1, 50, 12, 0, 8, 60, 0],
   ["ex_wind", "curve", 65, 105, 1, 1.5, 0, 8, 10, 5, 72, 15],
   ["ex_violin", "curve", 50, 95, 1, 1.6, 0, 8, 25, 5, 58, 30],

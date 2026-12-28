@@ -314,7 +314,7 @@ func TestFilterAndChannel(t *testing.T) {
 	p.Handle([]byte{0x90, 62, 100})
 	p.Handle([]byte{0xF8})
 	g := r.msgs[n:]
-	want := [][]byte{{0x80, 60, 0}, {0xB2, 2, 50}, {0xD2, 50}, {0x92, 62, 100}, {0xF8}}
+	want := [][]byte{{0x80, 60, 0}, {0xD0, 0}, {0xB2, 2, 50}, {0xD2, 50}, {0x92, 62, 100}, {0xF8}}
 	if len(g) != len(want) {
 		t.Fatalf("%v", g)
 	}
@@ -322,5 +322,37 @@ func TestFilterAndChannel(t *testing.T) {
 		if string(g[i]) != string(want[i]) {
 			t.Fatalf("%v", g)
 		}
+	}
+}
+
+// The settings of the "Neutral" button change nothing at all.
+func TestNeutral(t *testing.T) {
+	p, r := newP(func(s *Settings) { s.VelMin, s.VelMax, s.VelCurve, s.AttackMs = 1, 127, 1, 0 })
+	for i := 1; i < 128; i++ {
+		for _, m := range [][]byte{{0xB0, 2, byte(i)}, {0x90, 60, byte(i)}, {0x80, 60, byte(i)}, {0xE0, byte(i), 64}, {0xC0, byte(i)}, {0xB0, 11, byte(i)}} {
+			p.Handle(m)
+			if got := r.msgs[len(r.msgs)-1]; string(got) != string(m) {
+				t.Fatalf("%v became %v", m, got)
+			}
+		}
+	}
+}
+
+// The volume must not stay at the last breath, which may be 0, when the breath stops moving it.
+func TestVolumeRests(t *testing.T) {
+	p, r := newP(func(s *Settings) { s.CopyCC7 = true })
+	p.Update(func(*Settings) {})
+	p.Handle([]byte{0xB0, 2, 0})
+	n := len(r.msgs)
+	p.Update(func(s *Settings) { s.CopyCC7 = false })
+	if g := r.msgs[n:]; len(g) != 2 || string(g[0]) != string([]byte{0xB0, 7, 100}) || string(g[1]) != string([]byte{0xB0, 2, 0}) {
+		t.Fatalf("%v", g)
+	}
+	p.Update(func(s *Settings) { s.BreathCCOut = 11 })
+	p.Handle([]byte{0x90, 60, 90})
+	n = len(r.msgs)
+	p.SetOutput(nil)
+	if g := r.msgs[n:]; len(g) != 2 || g[0][0] != 0x80 || string(g[1]) != string([]byte{0xB0, 11, 127}) {
+		t.Fatalf("%v", g)
 	}
 }
