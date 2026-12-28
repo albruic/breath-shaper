@@ -1,4 +1,4 @@
-# Breath Shaper 2.1
+# Breath Shaper 2.2
 
 Mise en forme du souffle et de la vélocité **pour tous les contrôleurs à vent MIDI**.
 
@@ -8,9 +8,19 @@ Conçu avec et pour la Travel Clarinet d'Odisei. Il fonctionne avec tout contrô
 contrôleur à vent  →  Breath Shaper  →  port MIDI virtuel  →  votre DAW / instruments virtuels
 ```
 
-**[Télécharger la dernière version](../../releases/latest)** Sous *Assets*, prenez `Breath-Shaper-x.y.z-Windows-Linux.zip` ou `Breath-Shaper-x.y.z-macOS.zip`.
+**[Télécharger la dernière version](../../releases/latest)** Sous *Assets*, prenez le fichier de votre système : `Windows`, `Linux`, `macOS` ou `Android`. S'il en manque un, sa dernière version se trouve dans les [versions précédentes](../../releases).
 
 Autres langues : [English](README.md) · [Español](LEEME.md)
+
+## Nouveautés de la version 2.2
+
+- **Windows 11 (25H2 ou plus récent) : Breath Shaper crée son propre port MIDI.** loopMIDI n'est plus nécessaire.
+- **Instruments Bluetooth sous Windows**, sans autre programme.
+- **Application Android** (USB et Bluetooth).
+- **Attente à l'attaque** : les notes détachées reçoivent la force de la vraie attaque, au lieu d'une valeur presque aléatoire, et les notes parasites en fin de note disparaissent.
+- **17 exemples** comme points de départ (piano, basse, vent, cordes, synthé…), et **vos propres réglages enregistrés** sous forme de boutons, un par son.
+- **Octave et transposition**.
+- **Canal et filtre de sortie** : choix du canal MIDI, blocage des notes, des changements de programme, du pitch bend, de l'aftertouch ou de numéros de CC.
 
 ## Pourquoi
 
@@ -23,11 +33,13 @@ Breath Shaper garde la vélocité variable, donc vous gardez l'accent. Il lui do
 
 ## Contenu du paquet
 
-Il y a deux téléchargements, l'un pour Windows et Linux, l'autre pour macOS. Les deux contiennent aussi les scripts pour DAW et les modes d'emploi en anglais, français et espagnol.
+Il y a un téléchargement par système. Ceux pour ordinateur contiennent aussi les scripts pour DAW et les modes d'emploi en anglais, français et espagnol.
 
 | Fichier | Rôle |
 |---|---|
 | `Breath Shaper.exe` | Application Windows 10/11 (64 bits). Rien à installer. |
+| `Windows.Devices.Midi2.dll` | Logiciel MIDI de Microsoft, nécessaire au port de Breath Shaper sous Windows 11. À garder à côté de `Breath Shaper.exe`. |
+| `Breath-Shaper-x.y.z-Android.apk` | Application pour Android 8 ou plus récent. |
 | `breath-shaper-linux-x86_64` | Application Linux (64 bits). |
 | `Breath Shaper.app` | Application macOS 13 ou plus récent (Apple silicon et Intel). |
 | `breath-shaper-macos` | Le même programme Mac sans l'emballage d'application, à lancer depuis le Terminal. |
@@ -37,25 +49,39 @@ Il y a deux téléchargements, l'un pour Windows et Linux, l'autre pour macOS. L
 
 ## Installation
 
-### Windows 11 (version 24H2 ou plus récente, à jour)
+### Windows 11 (version 25H2 ou plus récente)
 
-Windows 11 contient désormais des ports MIDI virtuels (« loopbacks ») : **il n'y a rien d'autre à installer**.
+Breath Shaper crée son propre port MIDI : **il n'y a rien d'autre à installer**.
 
-1. Copiez `Breath Shaper.exe` où vous voulez, par exemple dans vos Documents.
-2. Double-cliquez dessus. La première fois, Windows peut afficher « Windows a protégé votre ordinateur », parce que l'application n'est pas signée : cliquez sur **Informations complémentaires › Exécuter quand même**.
+1. Décompressez le téléchargement où vous voulez, par exemple dans vos Documents. Gardez `Breath Shaper.exe` et `Windows.Devices.Midi2.dll` ensemble.
+2. Double-cliquez sur `Breath Shaper.exe`. La première fois, Windows peut afficher « Windows a protégé votre ordinateur », parce que l'application n'est pas signée : cliquez sur **Informations complémentaires › Exécuter quand même**.
 3. Deux fenêtres s'ouvrent : une petite fenêtre noire (laissez-la ouverte pendant que vous jouez, fermez-la pour arrêter) et la fenêtre de Breath Shaper.
-4. **Entrée** : choisissez votre instrument (par exemple *Travel Clarinet*). **Sortie** : choisissez **Default App Loopback (A)**. Cliquez sur **Démarrer**.
-5. Dans votre DAW, activez l'entrée **Default App Loopback (B)** et désactivez l'instrument lui-même (voir *Réglage du DAW* plus bas).
+4. **Entrée** : choisissez votre instrument (par exemple *Travel Clarinet*). **Sortie** : choisissez **Breath Shaper (virtual output)**. Cliquez sur **Démarrer**.
+5. Lancez **ensuite** votre DAW : la plupart ne cherchent les ports MIDI qu'à leur démarrage. Activez l'entrée **Breath Shaper** et désactivez l'instrument lui-même (voir *Réglage du DAW* plus bas).
 
-Si *Default App Loopback (A)* et *(B)* n'apparaissent pas dans la liste, installez les **Windows MIDI Services Tools**, gratuits, de Microsoft (https://microsoft.github.io/MIDI/). Ouvrez ensuite l'application **MIDI Settings** et créez le loopback par défaut. Si ce n'est pas possible, utilisez loopMIDI comme sous Windows 10.
+Pour connaître votre version de Windows, appuyez sur Windows+R, tapez `winver` et validez.
 
-### Windows 10 (ou Windows 11 sans loopbacks)
+Ce port utilise une **version préliminaire** du nouveau logiciel MIDI de Microsoft (Windows MIDI Services), que Microsoft permet de fournir avec les applications en attendant qu'il fasse partie de Windows. Si le MIDI ne marche plus dans aucun programme, redémarrez l'ordinateur et installez les dernières mises à jour de Windows : Microsoft a corrigé un défaut qui pouvait bloquer le MIDI quand un programme fermait son port.
+
+### Windows 10, ou Windows 11 plus ancien
 
 1. Installez **loopMIDI** (gratuit, de Tobias Erichsen : https://www.tobias-erichsen.de/software/loopmidi.html), lancez-le et créez un port nommé *Breath Shaper*.
 2. Lancez `Breath Shaper.exe` comme ci-dessus. Entrée : votre instrument. Sortie : le port loopMIDI *Breath Shaper*. Cliquez sur **Démarrer**.
 3. Dans votre DAW, activez le port loopMIDI *Breath Shaper* en entrée et désactivez votre instrument.
 
+Sous Windows 11, les ports « loopback » de Windows conviennent aussi si vous les avez : sortie **Default App Loopback (A)** dans Breath Shaper, entrée **Default App Loopback (B)** dans le DAW.
+
 Sous Windows 10, un port MIDI ne peut en général être ouvert que par un seul programme à la fois. Votre DAW ne doit donc pas ouvrir l'instrument lui-même, sinon Breath Shaper ne pourra pas l'ouvrir.
+
+### Bluetooth sous Windows
+
+Windows ne montre pas les instruments MIDI Bluetooth à la plupart des logiciels de musique : Breath Shaper s'y connecte donc lui-même. L'ordinateur doit avoir le Bluetooth ; il n'est pas nécessaire d'associer l'instrument dans les paramètres de Windows.
+
+1. Allumez l'instrument et déconnectez-le de votre téléphone, de votre tablette et de toute autre appli.
+2. Cliquez sur **Chercher un instrument Bluetooth**. Après quelques secondes, il apparaît dans la liste **Entrée**, avec « (Bluetooth) » après son nom.
+3. Cliquez sur **Démarrer** et attendez le voyant vert.
+
+L'instrument reste dans la liste pour les fois suivantes. S'il s'éteint ou s'éloigne trop, Breath Shaper arrête les notes en cours et se reconnecte à son retour. Le Bluetooth ajoute un petit retard : pour enregistrer, le câble USB est plus sûr. Testé avec la Travel Clarinet sous Windows 11.
 
 ### Linux
 
@@ -81,7 +107,15 @@ Breath Shaper crée son propre port MIDI virtuel : **rien d'autre à installer**
 
 Vous pouvez aussi vous passer de l'application : dans **Logic Pro**, utilisez le script Scripter, dans **REAPER** le script JSFX (voir *Directement dans votre DAW*).
 
-### Android et iOS
+### Android (8 ou plus récent)
+
+1. Sur votre téléphone ou votre tablette, téléchargez `Breath-Shaper-x.y.z-Android.apk` et ouvrez-le. Android demande l'autorisation d'installer des applis depuis cette source (votre navigateur ou gestionnaire de fichiers), car l'application ne vient pas du Play Store.
+2. Branchez l'instrument avec un câble USB, ou touchez **Chercher un instrument Bluetooth**. Choisissez-le en **Entrée**, gardez **Breath Shaper (virtual output)** en sortie et touchez **Démarrer**.
+3. Dans votre appli de musique, choisissez **Breath Shaper** comme entrée MIDI. Breath Shaper continue de tourner en arrière-plan.
+
+Testé avec **BandLab**. **Cubasis** ne convient pas : il ne voit pas les ports MIDI des autres applis. L'application n'a pas besoin d'Internet et n'envoie rien.
+
+### iOS
 
 Pas encore disponible.
 
@@ -91,8 +125,20 @@ Pas encore disponible.
 
 - **Entrée** : votre contrôleur à vent.
 - **Sortie** : le port virtuel que votre DAW lira.
+- **Chercher un instrument Bluetooth** (Windows et Android) : l'ajoute à la liste des entrées.
 - **Démarrer / Redémarrer** : connecte. **Arrêter** : déconnecte. Le voyant vert indique que tout tourne.
 - Les réglages sont enregistrés automatiquement. La fois suivante, Breath Shaper redémarre avec les mêmes ports.
+
+### Réglages enregistrés et exemples
+
+- **Partir d'un exemple** : choisissez le type de son que vous jouez (piano, basse électrique, vent, cordes, nappe…). Breath Shaper charge des réglages qui lui conviennent. En Bluetooth, les notes attendent un peu moins, pour compenser le retard. Les exemples sont des points de départ : essayez-en plusieurs et ajustez **à l'oreille**.
+- **Enregistrer** : tapez un nom et appuyez sur **Enregistrer**. Vos réglages deviennent un bouton, un par son. Après un changement, appuyez sur **Mettre à jour** pour le garder.
+- **Neutre** : le souffle et la vélocité passent sans modification. À utiliser avec les synthés déjà conçus pour les instruments à vent. Même là, l'exemple *Vents* vaut un essai : beaucoup de ces presets réagissent mieux ainsi.
+
+### Hauteur
+
+- **Octave** : monte ou descend tout, par exemple −2 pour une basse électrique. Enregistrée avec chaque son.
+- **Quand vous jouez un do, on entend** : transpose tout, par exemple en si♭ pour lire une partition de clarinette en si♭. Ce choix ne change pas quand vous changez de son.
 
 ### Souffle
 
@@ -126,12 +172,22 @@ Les points de couleur à côté de chaque réglage indiquent les modes qui l'uti
 | Vélocité min (base) | 🔵 🟢 | Aucune note ne sera plus douce. **C'est le principal remède aux attaques trop faibles ou muettes.** |
 | Vélocité max | 🔵 🟢 | Aucune note ne sera plus forte. |
 | Courbe de vélocité | 🔵 🟢 | 1 = linéaire. Sous 1, un jeu modéré donne déjà des vélocités fortes. |
+| Attente à l'attaque (ms) | 🔵 🟠 🟢 | Retient la première note quelques millisecondes, le temps que le souffle montre la vraie force de l'attaque. 0 = désactivé. |
+
+**Pourquoi attendre ?** Un contrôleur à vent envoie souvent la note alors que le souffle démarre à peine : la vélocité d'une note détachée est alors presque aléatoire. Avec une attente de 5 à 15 ms, Breath Shaper donne à la note la force de la vraie attaque, et supprime les petites notes parasites que certains contrôleurs envoient en fin de note. Les notes liées ne sont jamais retardées. Si le retard vous gêne, baissez cette valeur.
 
 Entrée min et Entrée max (🟢) servent aussi à *Vélocité tirée du souffle*.
 
-**Bon point de départ :** souffle au neutre, *Vélocité tirée du souffle* ou *Vélocité de l'instrument, remodelée*, Vélocité min autour de 8–20, Courbe de vélocité autour de 0,75. Jouez des détachés doux et montez Vélocité min jusqu'à ce qu'aucune note ne soit trop faible. Arrêtez-vous avant que les notes douces sonnent toutes pareil.
+**Bon point de départ :** l'exemple le plus proche de votre son. Jouez ensuite des détachés doux : montez Vélocité min jusqu'à ce qu'aucune note ne soit trop faible, et arrêtez-vous avant que les notes douces sonnent toutes pareil. Si les attaques fortes et douces ne se distinguent pas assez, baissez Vélocité min ou montez la Courbe de vélocité.
 
 **Attaque plus douce :** la courbe et le lissage changent aussi le caractère d'un patch. Avec un peu de lissage (et une courbe de souffle au-dessus de 1), un son très percussif prend une attaque plus lente, façon pad, tandis que les sons rapides et précis restent parfaits pour le staccato.
+
+### Canal et filtre de sortie
+
+- **Canal MIDI** : envoie tout sur un seul canal. Utile quand une appli écoute à la fois votre instrument et Breath Shaper et joue chaque note deux fois : réglez l'appli sur ce canal seulement.
+- **Ne pas transmettre, venant de l'instrument** : bloque les notes, les changements de programme et de banque, le pitch bend, l'aftertouch ou les numéros de CC que vous indiquez (par exemple `1, 64, 102-119`).
+- **Notes › sauf de… à…** : laisse passer une zone de notes. Bloquez toutes les notes pour n'envoyer que le souffle (par exemple pour jouer les notes sur un clavier), ou laissez passer votre vraie tessiture pour éliminer des notes graves parasites.
+- La dernière note et le dernier autre message reçus s'affichent à cet endroit : vous voyez ainsi ce qu'envoie votre instrument.
 
 ### Contrôle
 
@@ -141,7 +197,7 @@ La fenêtre affiche le souffle reçu et envoyé, la vélocité de la dernière n
 
 Le principe est le même partout :
 
-1. Activez **l'autre côté** du port virtuel comme entrée MIDI : *Default App Loopback (B)*, le port loopMIDI, ou *Breath Shaper Out* sous macOS et Linux.
+1. Activez le port virtuel comme entrée MIDI : *Breath Shaper* sous Windows 11 et Android, *Breath Shaper Out* sous macOS et Linux, ou le port loopMIDI.
 2. **Désactivez l'instrument lui-même** dans le DAW. Sinon, chaque note arrive deux fois : une fois brute et une fois retravaillée.
 
 Les noms de menus peuvent varier un peu selon les versions et la langue.
@@ -149,38 +205,55 @@ Les noms de menus peuvent varier un peu selon les versions et la langue.
 - **Ableton Live** : *Settings › Link, Tempo & MIDI*. Dans *MIDI Ports*, activez **Track** pour l'entrée du port virtuel et désactivez-le pour votre instrument. Les instruments de Live ne réagissent pas d'eux-mêmes au CC2 : assignez le CC2 en mode MIDI Map (Ctrl/Cmd+M) ou utilisez l'option *Envoyer aussi en CC11*.
 - **Bitwig Studio** : *Settings › Controllers*. Ajoutez un *Generic MIDI Keyboard* dont l'entrée est le port virtuel, et supprimez celui qui utilise votre instrument.
 - **Cubase / Nuendo** : *Studio › Studio Setup › MIDI Port Setup*. Décochez *In 'All MIDI Inputs'* pour votre instrument et laissez-le coché pour le port virtuel.
-- **FL Studio** : *Options › MIDI settings*. Activez le port virtuel dans la liste des entrées et désactivez votre instrument.
+- **FL Studio** : *Options › MIDI settings*. Activez le port virtuel dans la liste des entrées et désactivez votre instrument. Si un son ignore le souffle, cochez *Envoyer aussi en CC7* : un utilisateur le relie ainsi au volume.
 - **Logic Pro (Mac)** : utilisez soit le script Scripter ci-dessous (aucun réglage de port n'est nécessaire), soit l'application : dans *Logic Pro › Réglages › MIDI › Entrées*, laissez **Breath Shaper Out** activé et désactivez votre instrument.
 - **REAPER** : utilisez le script JSFX, ou *Options › Preferences › MIDI Inputs* : activez le port virtuel et désactivez votre instrument.
-- **Reason** : *Édition › Préférences › MIDI*. Faites pointer le clavier ou la surface qui utilisait votre instrument vers le port virtuel, et décochez votre instrument dans les *Entrées MIDI simples*.
+- **Reason** : *Édition › Préférences › MIDI*. Faites pointer le clavier ou la surface qui utilisait votre instrument vers le port virtuel, et décochez votre instrument dans les *Entrées MIDI simples*. Laissez *Envoyer aussi en CC7* décoché : dans Reason, il fait aussi varier le volume du métronome.
 - **Studio One** : *Options (Mac : Preferences) › External Devices*. Ajoutez un nouveau clavier qui reçoit du port virtuel, et supprimez ou désactivez celui qui utilise votre instrument.
 
+### Synthés et presets
+
+La plupart des presets pour instruments à vent écoutent le CC2. Dans un synthé à macros (Serum 2, Vital, Massive…), assignez le CC2 à la macro qui ouvre le son, souvent la Macro 1 (« breath »).
+
+Déjà joués avec Breath Shaper : Serum 2, Nefesynth1, Airtek, Analog V d'Arturia, et dans Reason : Friktion, Radical Piano, Algoritm, Polytone, Thor, Europa, Grain et Subtractor.
+
 ## Directement dans votre DAW (sans application ni port virtuel)
+
+Les scripts remodèlent le souffle et la vélocité comme l'application. Ils n'ont pas encore les nouveautés de la version 2.2 (attente à l'attaque, hauteur, réglages enregistrés, filtre).
 
 ### Logic Pro : Scripter
 
 1. Sur la piste d'instrument logiciel, cliquez sur un emplacement **MIDI FX** et choisissez **Scripter**.
 2. Cliquez sur **Open Script in Editor**, remplacez tout par le contenu de `Breath Shaper (Logic Scripter).js`, puis cliquez sur **Run Script**.
-3. Enregistrez-le comme preset Scripter pour le réutiliser. Tous les réglages de l'application sont disponibles, sauf le lissage.
+3. Enregistrez-le comme preset Scripter pour le réutiliser. Tous les réglages de souffle et de vélocité sont disponibles, sauf le lissage.
 
 ### REAPER : JSFX
 
 1. *Options › Show REAPER resource path in explorer/finder*, puis copiez `Breath Shaper.jsfx` dans le dossier **Effects**.
 2. Sur la piste de l'instrument, ajoutez **JS: Breath Shaper** comme premier effet, avant l'instrument, ou comme effet d'entrée.
 
-Les deux scripts ont été testés par un utilisateur dans Logic Pro 13 et REAPER 7 sur un Mac Apple Silicon : leurs résultats correspondent exactement à ceux de l'application. Vos retours sont les bienvenus.
+Les deux scripts ont été testés par un utilisateur dans Logic Pro 13 et REAPER 7 sur un Mac Apple Silicon : leurs résultats correspondent exactement à ceux de la version 2.1 de l'application. Vos retours sont les bienvenus.
 
 ## Dépannage
 
 - **Pas de son, rien ne bouge dans Contrôle** : vérifiez que l'entrée est bien votre instrument et que Breath Shaper est démarré (voyant vert). Sous Windows 10, fermez le DAW, lancez d'abord Breath Shaper, puis le DAW.
 - **« cannot open input »** : un autre programme utilise l'instrument (souvent le DAW). Désactivez-le dans ce programme, ou fermez-le.
 - **Notes doublées, effet de flanger** : le DAW reçoit encore l'instrument directement. Désactivez-le dans le DAW.
+- **Le DAW ne montre pas « Breath Shaper »** (Windows 11) : lancez d'abord Breath Shaper, puis redémarrez le DAW. Si la page indique que Breath Shaper ne peut pas créer son propre port, la raison est écrite sous les ports.
+- **Bluetooth : rien trouvé** : allumez l'instrument, déconnectez-le de votre téléphone et de toute autre appli, puis relancez la recherche.
+- **Une ancienne version s'ouvre** : cliquez d'abord sur **Quitter** dans sa fenêtre. Fermer la fenêtre avec la croix n'arrête pas le programme.
+- **Le métronome de Reason suit le souffle** : décochez *Envoyer aussi en CC7*.
+- **Autre problème sous Windows** : créez un fichier vide nommé `virtual-port.log` à côté de `Breath Shaper.exe`, relancez et reproduisez le problème. Breath Shaper y note ce qui se passe ; joignez-le à votre message.
 - **La fenêtre a été fermée** : relancez Breath Shaper. Il affiche la fenêtre de la copie déjà en marche.
 - **Fichier de réglages** : Windows `%AppData%\Breath Shaper\settings.json`, Linux `~/.config/Breath Shaper/settings.json`, macOS `~/Library/Application Support/Breath Shaper/settings.json`.
 
 ## Notes techniques
 
-- Tous les autres messages (note off, pitch bend, autres CC, changements de programme…) passent sans modification. Les SysEx ne passent pas.
+- Tous les autres messages (note off, pitch bend, autres CC, changements de programme…) passent sans modification, sauf si vous les bloquez. Les SysEx ne passent pas.
 - Les valeurs de souffle ne sont envoyées que lorsqu'elles changent.
 - *Vélocité tirée du souffle* utilise la dernière valeur de souffle reçue avant la note, sans lissage.
 - La fenêtre est une page locale (`http://127.0.0.1:47290`). Elle n'accepte aucune connexion venant d'autres ordinateurs ou de sites web.
+
+## Remerciements
+
+À Shawn, Julien, MusicTeam365 et à toutes les personnes qui ont envoyé des idées, des tests et des retours. La connexion Bluetooth sous Windows suit l'ordre des étapes mis au point par [Perfect Bluetooth MIDI for Windows](https://github.com/mayerwin/Perfect-Bluetooth-MIDI-For-Windows) (Erwin Mayer, licence MIT). `Windows.Devices.Midi2.dll` fait partie de [Windows MIDI Services](https://aka.ms/midi) (Microsoft, licence MIT).

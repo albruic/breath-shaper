@@ -1,6 +1,6 @@
 # Breath Shaper for Android - developer notes
 
-Status: **beta, not yet tested on many phones.** Android 8 or later. No library, no Internet permission.
+Status: first public version (2.2.0), tested on one Samsung tablet. Android 8 or later. No library, no Internet permission.
 
 ```
 USB or Bluetooth LE instrument -> Hub -> Engine.Processor -> Sender -> virtual MIDI device -> synth apps
