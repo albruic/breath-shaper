@@ -25,6 +25,7 @@ type Settings struct {
 	VelMin         int     `json:"vel_min"`
 	VelMax         int     `json:"vel_max"`
 	VelCurve       float64 `json:"vel_curve"`
+	AttackMs       int     `json:"attack_ms"` // 0 = off
 	Lang           string  `json:"lang"`
 }
 
@@ -66,7 +67,12 @@ func (s *Settings) Sanitize() {
 	s.VelMin = clampi(s.VelMin, 1, 127)
 	s.VelMax = clampi(s.VelMax, 1, 127)
 	s.VelCurve = clampf(s.VelCurve, 0.05, 8)
+	s.AttackMs = clampi(s.AttackMs, 0, 200)
 }
+
+// gate is the breath from which a note may start when the attack wait is on: a little above
+// what counts as silence, so that the last flutter of a phrase does not play a note.
+func (s *Settings) gate() int { return clampi(s.InMin+12, 1, 127) }
 
 // shapeValue maps a 0..127 value through input range, power curve and output range.
 func shapeValue(raw float64, inMin, inMax int, curve float64, outMin, outMax int) float64 {
@@ -118,16 +124,26 @@ type Processor struct {
 	channel    int
 	lastSent   map[sentKey]int
 	mon        Monitor
+
+	// Attack wait: many wind controllers send the first note of a phrase when the breath has only
+	// just started, with an almost random velocity. The note is held back until the breath has
+	// been above the gate for AttackMs, then gets the velocity of the real attack.
+	pending [][3]byte
+	openMs  float64 // time since the breath went above the gate
+	peak    int     // highest breath since then
+	playing map[[2]byte]bool
 }
 
 func NewProcessor(s Settings) *Processor {
-	return &Processor{S: s, lastSent: map[sentKey]int{}}
+	return &Processor{S: s, lastSent: map[sentKey]int{}, playing: map[[2]byte]bool{}}
 }
 
 func (p *Processor) SetOutput(f func([]byte)) {
 	p.mu.Lock()
 	p.out = f
 	p.lastSent = map[sentKey]int{}
+	p.pending = nil
+	p.playing = map[[2]byte]bool{}
 	p.mu.Unlock()
 }
 
@@ -150,6 +166,9 @@ func (p *Processor) Update(fn func(*Settings)) Settings {
 	defer p.mu.Unlock()
 	fn(&p.S)
 	p.S.Sanitize()
+	if p.S.AttackMs <= 0 {
+		p.pending = nil
+	}
 	if p.haveBreath && p.S.SmoothingMs <= 0 {
 		p.current = p.target()
 		p.sendBreath()
@@ -183,7 +202,11 @@ func (p *Processor) Handle(msg []byte) {
 	kind, ch := status&0xF0, status&0x0F
 	d1, d2 := int(msg[1]), int(msg[2])
 	if kind == 0xB0 && d1 == p.S.BreathCCIn {
+		if g := p.S.gate(); d2 < g || p.rawBreath < g {
+			p.openMs, p.peak = 0, 0
+		}
 		p.rawBreath, p.channel, p.haveBreath = d2, ch, true
+		p.peak = max(p.peak, d2)
 		p.mon.BreathIn = d2
 		if p.S.SmoothingMs <= 0 {
 			p.current = p.target()
@@ -192,13 +215,56 @@ func (p *Processor) Handle(msg []byte) {
 		return
 	}
 	if kind == 0x90 && d2 > 0 {
-		v := shapeVelocity(d2, &p.S, p.rawBreath)
-		p.mon.VelIn, p.mon.VelOut = d2, v
-		p.mon.Notes++
-		p.send([]byte{byte(status), byte(d1), byte(v)})
+		if p.S.AttackMs > 0 && p.haveBreath && (p.rawBreath < p.S.gate() || p.openMs < float64(p.S.AttackMs)) {
+			p.pending = append(p.pending, [3]byte{msg[0], msg[1], msg[2]})
+			return
+		}
+		p.noteOn(msg[0], msg[1], d2, shapeVelocity(d2, &p.S, p.rawBreath))
 		return
 	}
+	if kind == 0x80 || kind == 0x90 {
+		key := [2]byte{byte(ch), byte(d1)}
+		if !p.dropPending(key) && !p.playing[key] && p.S.AttackMs > 0 && p.haveBreath {
+			return // this note never started
+		}
+		delete(p.playing, key)
+	}
+	if kind == 0xB0 && d1 >= 120 { // all sound off, all notes off...
+		p.pending = nil
+	}
 	p.send(msg)
+}
+
+func (p *Processor) noteOn(status, note byte, velIn, velOut int) {
+	p.mon.VelIn, p.mon.VelOut = velIn, velOut
+	p.mon.Notes++
+	p.playing[[2]byte{status & 0x0F, note}] = true
+	p.send([]byte{status, note, byte(velOut)})
+}
+
+// flushPending starts the notes held back, with the velocity of the attack measured meanwhile.
+func (p *Processor) flushPending() {
+	for _, n := range p.pending {
+		p.noteOn(n[0], n[1], int(n[2]), shapeVelocity(max(int(n[2]), p.peak), &p.S, p.peak))
+	}
+	p.pending = nil
+}
+
+// dropPending handles the end of a note that is still held back. A very short but real note
+// starts now, so that it is heard; anything else is forgotten. It tells whether it started.
+func (p *Processor) dropPending(key [2]byte) bool {
+	for i, n := range p.pending {
+		if n[0]&0x0F != key[0] || n[1] != key[1] {
+			continue
+		}
+		if len(p.pending) == 1 && p.rawBreath >= p.S.gate() {
+			p.flushPending()
+			return true
+		}
+		p.pending = append(p.pending[:i:i], p.pending[i+1:]...)
+		return false
+	}
+	return false
 }
 
 func (p *Processor) sendBreath() {
@@ -230,10 +296,22 @@ func (p *Processor) sendBreath() {
 	p.mon.BreathOut = v
 }
 
-// SmoothStep moves the output toward the target (one-pole filter). dt in seconds.
-func (p *Processor) SmoothStep(dt float64) {
+// Step does what depends on time: smoothing, then the attack wait. dt in seconds.
+func (p *Processor) Step(dt float64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.smoothStep(dt)
+	if p.S.AttackMs <= 0 || !p.haveBreath || p.rawBreath < p.S.gate() || p.openMs >= float64(p.S.AttackMs) {
+		return
+	}
+	p.openMs += dt * 1000
+	if p.openMs >= float64(p.S.AttackMs) {
+		p.flushPending()
+	}
+}
+
+// smoothStep moves the output toward the target (one-pole filter).
+func (p *Processor) smoothStep(dt float64) {
 	ms := p.S.SmoothingMs
 	if ms <= 0 || !p.haveBreath {
 		return

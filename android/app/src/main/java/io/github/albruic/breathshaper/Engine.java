@@ -1,0 +1,362 @@
+package io.github.albruic.breathshaper;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Breath and velocity processing. This is a line-by-line port of app/engine.go: same settings,
+ * same formulas, same order of messages. Plain Java, no Android class, so that it can be tested
+ * against the Go version (see android/test).
+ */
+final class Engine {
+    private Engine() {}
+
+    /** Field names are the JSON keys of the desktop versions. */
+    static final class Settings {
+        String in_port = "", out_port = "", lang = "", vel_mode = "curve"; // "curve" | "fixed" | "breath"
+        int breath_cc_in = 2, breath_cc_out = 2;
+        int in_min = 0, in_max = 127, out_min = 0, out_max = 127;
+        double curve = 1.0, vel_curve = 1.0;
+        int smoothing_ms = 0;
+        boolean copy_cc11, copy_cc7, copy_aftertouch;
+        int vel_fixed = 100, vel_min = 1, vel_max = 127;
+        int attack_ms = 0; // 0 = off
+
+        /** Keeps every value in a valid range. */
+        void sanitize() {
+            breath_cc_in = clamp(breath_cc_in, 0, 127);
+            breath_cc_out = clamp(breath_cc_out, 0, 127);
+            in_min = clamp(in_min, 0, 127);
+            in_max = clamp(in_max, 0, 127);
+            out_min = clamp(out_min, 0, 127);
+            out_max = clamp(out_max, 0, 127);
+            curve = clamp(curve, 0.05, 8);
+            smoothing_ms = clamp(smoothing_ms, 0, 1000);
+            if (!"fixed".equals(vel_mode) && !"breath".equals(vel_mode)) vel_mode = "curve";
+            vel_fixed = clamp(vel_fixed, 1, 127);
+            vel_min = clamp(vel_min, 1, 127);
+            vel_max = clamp(vel_max, 1, 127);
+            vel_curve = clamp(vel_curve, 0.05, 8);
+            attack_ms = clamp(attack_ms, 0, 200);
+        }
+
+        /** The breath from which a note may start when the attack wait is on: a little above
+         * what counts as silence, so that the last flutter of a phrase does not play a note. */
+        int gate() {
+            return clamp(in_min + 12, 1, 127);
+        }
+    }
+
+    interface Out {
+        void send(byte[] msg);
+    }
+
+    static int clamp(int v, int lo, int hi) {
+        return v < lo ? lo : v > hi ? hi : v;
+    }
+
+    static double clamp(double v, double lo, double hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    /** Maps a 0..127 value through input range, power curve and output range. */
+    static double shapeValue(double raw, int inMin, int inMax, double curve, int outMin, int outMax) {
+        double x = 0;
+        if (inMax <= inMin) {
+            if (raw >= inMax) x = 1;
+        } else {
+            x = (clamp(raw, (double) inMin, (double) inMax) - inMin) / (inMax - inMin);
+        }
+        return outMin + (outMax - outMin) * Math.pow(x, Math.max(0.05, curve));
+    }
+
+    /** Outgoing note-on velocity (1..127) for an incoming velocity above 0. */
+    static int shapeVelocity(int vel, Settings s, int breathRaw) {
+        double out;
+        if ("fixed".equals(s.vel_mode)) {
+            out = s.vel_fixed;
+        } else if ("breath".equals(s.vel_mode)) {
+            out = shapeValue(breathRaw, s.in_min, s.in_max, s.vel_curve, s.vel_min, s.vel_max);
+        } else {
+            out = shapeValue(vel, 1, 127, s.vel_curve, s.vel_min, s.vel_max);
+        }
+        return clamp((int) Math.round(out), 1, 127);
+    }
+
+    /** Length of a message from its status byte. */
+    static int msgLen(int status) {
+        switch (status & 0xF0) {
+            case 0xC0: case 0xD0: return 2;
+            case 0x80: case 0x90: case 0xA0: case 0xB0: case 0xE0: return 3;
+            default:
+        }
+        switch (status) {
+            case 0xF1: case 0xF3: return 2;
+            case 0xF2: return 3;
+            default: return 1;
+        }
+    }
+
+    /** What the window displays. */
+    static final class Monitor {
+        int breathIn, breathOut, velIn, velOut, notes;
+    }
+
+    /** Transforms incoming MIDI messages. Thread-safe. */
+    static final class Processor {
+        final Settings s;
+        private Out out;
+        private int rawBreath, channel;
+        private boolean haveBreath;
+        private boolean stale; // smoothing: something to send even if the breath does not move
+        private double current;
+        private final Map<Integer, Integer> lastSent = new HashMap<Integer, Integer>();
+        private final Monitor mon = new Monitor();
+
+        // Attack wait: many wind controllers send the first note of a phrase when the breath has
+        // only just started, with an almost random velocity. The note is held back until the breath
+        // has been above the gate for attack_ms, then gets the velocity of the real attack.
+        private final List<byte[]> pending = new ArrayList<byte[]>();
+        private double openMs; // time since the breath went above the gate
+        private int peak; // highest breath since then
+        private final Set<Integer> playing = new HashSet<Integer>(); // channel << 8 | note
+
+        Processor(Settings s) {
+            this.s = s;
+            s.sanitize();
+        }
+
+        synchronized void setOutput(Out o) {
+            out = o;
+            lastSent.clear();
+            pending.clear();
+            playing.clear();
+            wakeSmoothing();
+        }
+
+        /** Call after changing {@link #s} (while holding this object's lock). */
+        synchronized void settingsChanged() {
+            s.sanitize();
+            if (s.attack_ms <= 0) pending.clear();
+            if (haveBreath && s.smoothing_ms <= 0) {
+                current = target();
+                sendBreath();
+            }
+            wakeSmoothing();
+        }
+
+        /** Sends the current breath again, for an app that has just connected. */
+        synchronized void resendBreath() {
+            lastSent.clear();
+            if (haveBreath) sendBreath();
+        }
+
+        private void wakeSmoothing() {
+            stale = true;
+            notifyAll();
+        }
+
+        synchronized Monitor monitor() {
+            Monitor m = new Monitor();
+            m.breathIn = mon.breathIn;
+            m.breathOut = mon.breathOut;
+            m.velIn = mon.velIn;
+            m.velOut = mon.velOut;
+            m.notes = mon.notes;
+            return m;
+        }
+
+        private void send(byte... b) {
+            if (out != null) out.send(b);
+        }
+
+        private double target() {
+            return shapeValue(rawBreath, s.in_min, s.in_max, s.curve, s.out_min, s.out_max);
+        }
+
+        /** Processes one complete MIDI message. */
+        synchronized void handle(byte[] msg) {
+            if (msg.length == 0) return;
+            int status = msg[0] & 0xFF;
+            if (status >= 0xF0 || msg.length < 3) {
+                send(msg);
+                return;
+            }
+            int kind = status & 0xF0, d1 = msg[1] & 0xFF, d2 = msg[2] & 0xFF;
+            if (kind == 0xB0 && d1 == s.breath_cc_in) {
+                int g = s.gate();
+                if (d2 < g || rawBreath < g) {
+                    openMs = 0;
+                    peak = 0;
+                    if (d2 >= g) wakeSmoothing();
+                }
+                rawBreath = d2;
+                peak = Math.max(peak, d2);
+                channel = status & 0x0F;
+                haveBreath = true;
+                mon.breathIn = d2;
+                if (s.smoothing_ms <= 0) {
+                    current = target();
+                    sendBreath();
+                } else {
+                    wakeSmoothing();
+                }
+                return;
+            }
+            if (kind == 0x90 && d2 > 0) {
+                if (s.attack_ms > 0 && haveBreath && (rawBreath < s.gate() || openMs < s.attack_ms)) {
+                    pending.add(new byte[] {msg[0], msg[1], msg[2]});
+                    return;
+                }
+                noteOn(msg[0], msg[1], d2, shapeVelocity(d2, s, rawBreath));
+                return;
+            }
+            if (kind == 0x80 || kind == 0x90) {
+                int key = (status & 0x0F) << 8 | d1;
+                if (!dropPending(key) && !playing.contains(key) && s.attack_ms > 0 && haveBreath) {
+                    return; // this note never started
+                }
+                playing.remove(key);
+            }
+            if (kind == 0xB0 && d1 >= 120) pending.clear(); // all sound off, all notes off...
+            send(msg);
+        }
+
+        private void noteOn(byte status, byte note, int velIn, int velOut) {
+            mon.velIn = velIn;
+            mon.velOut = velOut;
+            mon.notes++;
+            playing.add((status & 0x0F) << 8 | note & 0xFF);
+            send(status, note, (byte) velOut);
+        }
+
+        /** Starts the notes held back, with the velocity of the attack measured meanwhile. */
+        private void flushPending() {
+            for (byte[] n : pending) {
+                int in = n[2] & 0xFF;
+                noteOn(n[0], n[1], in, shapeVelocity(Math.max(in, peak), s, peak));
+            }
+            pending.clear();
+        }
+
+        /** Handles the end of a note that is still held back. A very short but real note starts
+         * now, so that it is heard; anything else is forgotten. Tells whether it started. */
+        private boolean dropPending(int key) {
+            for (int i = 0; i < pending.size(); i++) {
+                byte[] n = pending.get(i);
+                if (((n[0] & 0x0F) << 8 | n[1] & 0xFF) != key) continue;
+                if (pending.size() == 1 && rawBreath >= s.gate()) {
+                    flushPending();
+                    return true;
+                }
+                pending.remove(i);
+                return false;
+            }
+            return false;
+        }
+
+        private void sendBreath() {
+            int v = clamp((int) Math.round(current), 0, 127);
+            sendOnce(0xB0, s.breath_cc_out, v);
+            if (s.copy_cc11) sendOnce(0xB0, 11, v);
+            if (s.copy_cc7) sendOnce(0xB0, 7, v);
+            if (s.copy_aftertouch) sendOnce(0xD0, 0, v);
+            mon.breathOut = v;
+        }
+
+        private void sendOnce(int kind, int num, int v) {
+            int key = (kind | channel) << 8 | num;
+            Integer last = lastSent.get(key);
+            if (last != null && last == v) return;
+            lastSent.put(key, v);
+            if (kind == 0xB0) send((byte) (kind | channel), (byte) num, (byte) v);
+            else send((byte) (kind | channel), (byte) v);
+        }
+
+        /** Does what depends on time: smoothing, then the attack wait. dt in seconds. */
+        synchronized void step(double dt) {
+            smoothStep(dt);
+            if (!attackRunning()) return;
+            openMs += dt * 1000;
+            if (openMs >= s.attack_ms) flushPending();
+        }
+
+        private boolean attackRunning() {
+            return s.attack_ms > 0 && haveBreath && rawBreath >= s.gate() && openMs < s.attack_ms;
+        }
+
+        /** Moves the output toward the target (one-pole filter). */
+        private void smoothStep(double dt) {
+            if (s.smoothing_ms <= 0 || !haveBreath) return;
+            double t = target();
+            current += (t - current) * (1 - Math.exp(-dt * 1000 / s.smoothing_ms));
+            if (Math.abs(t - current) < 0.05) current = t;
+            stale = false;
+            sendBreath();
+        }
+
+        /** Waits until step() has something to do, so that an idle phone does no work. */
+        synchronized void awaitWork() throws InterruptedException {
+            while (!attackRunning()
+                    && (s.smoothing_ms <= 0 || !haveBreath || (!stale && current == target()))) wait();
+        }
+    }
+
+    /**
+     * Cuts a MIDI byte stream into complete messages. Android may deliver several messages, or a
+     * part of one, in a single buffer. Handles running status, passes real-time bytes at once and
+     * drops SysEx, like the desktop versions.
+     */
+    static final class Parser {
+        private final Out out;
+        private final byte[] buf = new byte[3];
+        private int have, need, running;
+        private boolean sysex;
+
+        Parser(Out out) {
+            this.out = out;
+        }
+
+        void feed(byte[] data, int offset, int count) {
+            for (int i = offset; i < offset + count; i++) {
+                int b = data[i] & 0xFF;
+                if (b >= 0xF8) { // real time, allowed anywhere
+                    out.send(new byte[] {(byte) b});
+                } else if (b >= 0x80) {
+                    have = 0;
+                    need = 0;
+                    sysex = b == 0xF0;
+                    running = b < 0xF0 ? b : 0;
+                    if (sysex || b == 0xF7) continue;
+                    begin(b);
+                } else if (!sysex) {
+                    if (have == 0) {
+                        if (running == 0) continue; // stray data byte
+                        begin(running);
+                    }
+                    buf[have++] = (byte) b;
+                    flush();
+                }
+            }
+        }
+
+        private void begin(int status) {
+            buf[0] = (byte) status;
+            have = 1;
+            need = msgLen(status);
+            flush();
+        }
+
+        private void flush() {
+            if (have < need) return;
+            byte[] m = new byte[need];
+            System.arraycopy(buf, 0, m, 0, need);
+            have = 0;
+            out.send(m);
+        }
+    }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Output" is seen from the device: other apps read from it. -->
+<devices>
+    <device manufacturer="Breath Shaper" product="Virtual output" name="Breath Shaper">
+        <output-port name="Breath Shaper Out" />
+    </device>
+</devices>

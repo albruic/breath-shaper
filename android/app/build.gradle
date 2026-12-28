@@ -1,0 +1,20 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.albruic.breathshaper'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.albruic.breathshaper'
+        minSdk 26
+        targetSdk 36 // Play Protect blocks the app on phones more than 2 versions newer
+        // versionCode and versionName are in AndroidManifest.xml
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    sourceSets.main.assets.srcDir '../../app/ui' // the window, shared with the desktop versions
+}

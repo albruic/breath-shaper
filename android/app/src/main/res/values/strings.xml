@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Breath Shaper</string>
+    <string name="channel">Breath Shaper is running</string>
+    <string name="running">Breath Shaper is running</string>
+    <string name="waiting">Waiting for your instrument</string>
+    <string name="stop">Stop</string>
+    <string name="crash_title">Breath Shaper stopped last time</string>
+    <string name="crash_text">Sorry! Please copy this report and send it with a word about what you were doing. Nothing is sent automatically.</string>
+    <string name="crash_copy">Copy</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel">Breath Shaper en marche</string>
+    <string name="running">Breath Shaper est en marche</string>
+    <string name="waiting">En attente de votre instrument</string>
+    <string name="stop">Arrêter</string>
+    <string name="crash_title">Breath Shaper s’est arrêté la dernière fois</string>
+    <string name="crash_text">Désolé ! Copiez ce rapport et envoyez-le avec un mot sur ce que vous faisiez. Rien n’est envoyé automatiquement.</string>
+    <string name="crash_copy">Copier</string>
+</resources>

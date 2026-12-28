@@ -301,12 +301,12 @@ func main() {
 	}
 	a.proc = NewProcessor(a.load())
 
-	// Smoothing runs on its own clock.
+	// Smoothing and the attack wait run on their own clock.
 	go func() {
 		t := time.NewTicker(2 * time.Millisecond)
 		last := time.Now()
 		for now := range t.C {
-			a.proc.SmoothStep(now.Sub(last).Seconds())
+			a.proc.Step(now.Sub(last).Seconds())
 			last = now
 		}
 	}()

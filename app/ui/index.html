@@ -52,13 +52,50 @@
   .bar { height: 14px; background: #ece9e3; border-radius: 7px; overflow: hidden; margin: 4px 0 10px; }
   .bar div { height: 100%; width: 0; background: var(--accent); transition: width 30ms linear; }
   .bar.in div { background: #9aa0a6; }
+  #offNote { background: var(--accent); color: #fff; font-weight: 600; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  .stopped .mon { opacity: .35; }
   .barlab { display: flex; justify-content: space-between; font-size: 12px; color: #555; }
   .vel { font-size: 13px; color: #333; }
   .vel b { font-variant-numeric: tabular-nums; }
+  #curveCanvas { width: 170px; height: 170px; }
   canvas { background: #fbfaf8; border: 1px solid var(--line); border-radius: 6px; }
   .legend { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; gap: 10px; }
   .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 4px; }
   .link { background: none; border: none; color: var(--accent); padding: 0; text-decoration: underline; font-size: 12px; }
+  .link:disabled { opacity: .5; }
+  .q { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-radius: 50%; font-size: 12px; line-height: 18px;
+       color: var(--muted); background: transparent; vertical-align: middle; flex: none; }
+  .q.open { color: #fff; background: var(--accent); border-color: var(--accent); }
+  .tip { font-size: 13px; color: #555; background: #faf6f1; border-left: 3px solid var(--accent);
+         border-radius: 0 6px 6px 0; padding: 6px 10px; margin: 2px 0 8px; }
+  [hidden] { display: none !important; }
+  /* Narrow windows: one column, the monitor right under the ports */
+  @media (max-width: 760px) {
+    header { padding: 10px 12px; gap: 6px; }
+    header h1 { font-size: 16px; white-space: nowrap; } header .ver { font-size: 10px; white-space: nowrap; }
+    main { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 10px; }
+    .ports { grid-template-columns: minmax(0, 1fr) auto; }
+    .ports > span { grid-column: 1 / -1; font-size: 13px; color: #555; margin-bottom: -2px; }
+    .mon { grid-template-columns: minmax(0, 1fr) 122px; gap: 14px; }
+    #curveCanvas { width: 122px; height: 122px; }
+  }
+  /* "big": touch screens of any size, and narrow windows. Larger controls, each slider on its own line */
+  .big body { font-size: 15px; -webkit-tap-highlight-color: transparent; }
+  .big main { margin: 0 auto; }
+  .big #cardMonitor { order: -1; } .big #cardPorts { order: -2; }
+  .big select, .big input[type=number], .big button { font-size: 16px; padding: 8px 10px; }
+  .big header select, .big header button { padding: 6px; font-size: 14px; min-width: 0; }
+  .big .row { grid-template-columns: minmax(0, 1fr) 46px 44px; gap: 0 8px; padding: 6px 0 2px; }
+  .big .row label { grid-row: 1; white-space: normal; } .big .row .val { grid-row: 1; font-weight: 600; } .big .row .dots { grid-row: 1; }
+  .big .row input[type=range] { grid-row: 2; grid-column: 1 / -1; height: 34px; margin: 0; touch-action: pan-y; }
+  .big .ccs { flex-wrap: wrap; gap: 6px 16px; } .big .ccs input { width: 70px; } .big .ccs label { white-space: nowrap; }
+  .big .checks label, .big .modes label { padding: 7px 0; margin: 0; }
+  .big .checks label { display: flex; align-items: center; }
+  .big .modes label { grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; }
+  .big input[type=checkbox], .big input[type=radio] { width: 19px; height: 19px; margin: 0 6px 0 0; vertical-align: -4px; flex: none; accent-color: var(--accent); }
+  .big .help { font-size: 13px; }
+  .big .q { width: 24px; height: 24px; padding: 0; font-size: 13px; line-height: 22px; }
+  .big .link { font-size: 14px; padding: 6px 0; }
   #offline { display: none; position: fixed; inset: 0; background: rgba(36,39,44,.85); color: #fff;
              align-items: center; justify-content: center; text-align: center; font-size: 16px; padding: 40px; }
 </style>
@@ -74,7 +111,7 @@
 </header>
 
 <main>
-  <section class="card wide">
+  <section class="card wide" id="cardPorts">
     <h2 data-t="ports"></h2>
     <div class="ports">
       <span data-t="input"></span><select id="inPort"></select><button id="refresh" data-t="refresh"></button>
@@ -82,6 +119,8 @@
     </div>
     <div class="status"><span class="led" id="led"></span><span id="status"></span>
       <span class="sp" style="flex:1"></span><button id="stop" data-t="stop"></button></div>
+    <div class="help" id="listeners" hidden></div>
+    <div id="btRow" hidden><button class="link" id="btSearch" data-t="bt"></button><div class="help" id="btStatus"></div></div>
     <div class="help" id="portHelp"></div>
   </section>
 
@@ -107,8 +146,9 @@
     <div class="help" data-t="dotsHelp"></div>
   </section>
 
-  <section class="card wide">
+  <section class="card wide" id="cardMonitor">
     <h2 data-t="monitor"></h2>
+    <div id="offNote" data-t="offnote" hidden></div>
     <div class="mon">
       <div>
         <div class="barlab"><span data-t="bin"></span><span id="vin">0</span></div>
@@ -136,6 +176,19 @@ const T = {
     help_windows: "Output: on Windows 11 choose “Default App Loopback (A)” and enable “Default App Loopback (B)” in your DAW. On Windows 10 use a loopMIDI port. In the DAW, disable your controller itself so that notes do not arrive twice.",
     help_linux: "Output: “Breath Shaper (virtual output)” creates a port that your DAW can use (it appears as “Breath Shaper Out”). In the DAW, disable your controller itself so that notes do not arrive twice.",
     help_mac: "Output: “Breath Shaper (virtual output)” creates a port that your DAW can use (it appears as “Breath Shaper Out”). In the DAW, disable your controller itself so that notes do not arrive twice.",
+    help_android: "Output: “Breath Shaper (virtual output)” creates a MIDI instrument that other apps can hear. In your synth app, choose “Breath Shaper” as the MIDI input, not your controller itself, so that notes do not arrive twice. Breath Shaper keeps running while you play in the other app.",
+    a_nomidi: "This phone does not support MIDI.", a_choose: "Choose an input and an output, then press Start.",
+    a_noinput: "No MIDI instrument found. Plug it into the USB-C port, or search by Bluetooth.",
+    a_waiting: "Waiting for {0}: plug it in or switch it on.", a_connecting: "Connecting to {0}…",
+    a_openfail: "Cannot open {0}. Unplug it, plug it in again, then press Start.",
+    a_outfail: "Cannot open {0}: another app may be using it.",
+    a_listeners0: "No app is listening yet: choose “Breath Shaper” as the MIDI input in your synth app.",
+    a_listeners: "Apps listening: {0}",
+    bt: "Search for a Bluetooth instrument", bt_scanning: "Searching… Switch your instrument on.",
+    bt_off: "Bluetooth is off. Turn it on, then search again.",
+    bt_denied: "Breath Shaper is not allowed to use Bluetooth. You can allow it in Android’s settings, under Apps › Breath Shaper › Permissions.",
+    bt_none: "Nothing found. Switch your instrument on and disconnect it from any other app, then search again.",
+    bt_found: "Found! Choose your instrument in the Input list, then press Start.",
     help_other: "Choose your controller as input and a virtual port as output; in the DAW, use the other side of that port.",
     breath: "Breath", ccin: "Breath CC in", ccout: "Breath CC out",
     in_min: "Input min", in_max: "Input max", curve: "Curve (<1 soft, >1 hard)", out_min: "Output min", out_max: "Output max", smoothing_ms: "Smoothing (ms)",
@@ -143,6 +196,7 @@ const T = {
     neutral: "Reset breath to neutral (unchanged signal)",
     velocity: "Velocity", m_curve: "Controller velocity, reshaped", m_fixed: "Fixed velocity", m_breath: "Velocity from breath",
     vel_fixed: "Fixed value", vel_min: "Velocity min (base)", vel_max: "Velocity max", vel_curve: "Velocity curve",
+    attack_ms: "Attack wait (ms)", offnote: "Stopped: nothing is sent. Press Start.",
     dotsHelp: "Coloured dots show which velocity modes use a setting. Grey settings are not used by the selected mode.",
     monitor: "Monitor", bin: "Breath in", bout: "Breath out", lastvel: "Last note velocity (in → out):",
     lgBreath: "breath", lgVel: "velocity",
@@ -156,7 +210,7 @@ const T = {
     tip_out_max: "Highest value sent. Lower it to limit the maximum level or brightness.",
     tip_smoothing_ms: "Smooths quick breath changes (0 = off). Does not delay velocity.",
     tip_cc11: "For instruments that react to Expression (CC11) instead of Breath.",
-    tip_cc7: "Moves the track volume with your breath. Usually best left off.",
+    tip_cc7: "Moves the track volume with your breath. For apps that ignore CC2, such as BandLab; otherwise best left off.",
     tip_at: "For presets that use aftertouch as expression.",
     tip_m_curve: "Keeps the velocity of your instrument (the accent) and reshapes it with min, max and curve.",
     tip_m_fixed: "Every note gets the same velocity.",
@@ -164,6 +218,7 @@ const T = {
     tip_vel_fixed: "Velocity of every note in “Fixed velocity” mode.",
     tip_vel_min: "No note will be softer than this. Raise it if soft attacks are too weak or silent.",
     tip_vel_max: "No note will be louder than this.",
+    tip_attack_ms: "0 = off. The first note after a silence waits this long while your breath rises, so that its velocity follows your real attack instead of being almost random. Stray notes at the end of a phrase are removed. Tied notes are not delayed. Try 20.",
     tip_vel_curve: "1 = linear. Below 1: moderate playing already gives strong velocities. Above 1: only strong playing does.",
   },
   fr: {
@@ -172,6 +227,19 @@ const T = {
     help_windows: "Sortie : sous Windows 11, choisissez « Default App Loopback (A) » et activez « Default App Loopback (B) » dans votre DAW. Sous Windows 10, utilisez un port loopMIDI. Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
     help_linux: "Sortie : « Breath Shaper (virtual output) » crée un port utilisable par votre DAW (il apparaît sous le nom « Breath Shaper Out »). Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
     help_mac: "Sortie : « Breath Shaper (virtual output) » crée un port utilisable par votre DAW (il apparaît sous le nom « Breath Shaper Out »). Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
+    help_android: "Sortie : « Breath Shaper (virtual output) » crée un instrument MIDI que les autres applis peuvent entendre. Dans votre appli de synthé, choisissez « Breath Shaper » comme entrée MIDI, et non votre instrument lui-même, pour que les notes n’arrivent pas deux fois. Breath Shaper continue de tourner pendant que vous jouez dans l’autre appli.",
+    a_nomidi: "Ce téléphone ne prend pas en charge le MIDI.", a_choose: "Choisissez une entrée et une sortie, puis appuyez sur Démarrer.",
+    a_noinput: "Aucun instrument MIDI trouvé. Branchez-le sur la prise USB-C, ou cherchez-le en Bluetooth.",
+    a_waiting: "En attente de {0} : branchez-le ou allumez-le.", a_connecting: "Connexion à {0}…",
+    a_openfail: "Impossible d’ouvrir {0}. Débranchez-le, rebranchez-le, puis appuyez sur Démarrer.",
+    a_outfail: "Impossible d’ouvrir {0} : une autre appli l’utilise peut-être.",
+    a_listeners0: "Aucune appli n’écoute encore : choisissez « Breath Shaper » comme entrée MIDI dans votre appli de synthé.",
+    a_listeners: "Applis à l’écoute : {0}",
+    bt: "Chercher un instrument Bluetooth", bt_scanning: "Recherche… Allumez votre instrument.",
+    bt_off: "Le Bluetooth est éteint. Allumez-le, puis relancez la recherche.",
+    bt_denied: "Breath Shaper n’a pas le droit d’utiliser le Bluetooth. Vous pouvez l’autoriser dans les paramètres d’Android, sous Applications › Breath Shaper › Autorisations.",
+    bt_none: "Rien trouvé. Allumez votre instrument, déconnectez-le de toute autre appli, puis relancez la recherche.",
+    bt_found: "Trouvé ! Choisissez votre instrument dans la liste Entrée, puis appuyez sur Démarrer.",
     help_other: "Choisissez votre instrument en entrée et un port virtuel en sortie ; dans le DAW, utilisez l’autre côté de ce port.",
     breath: "Souffle", ccin: "CC souffle en entrée", ccout: "CC souffle en sortie",
     in_min: "Entrée min", in_max: "Entrée max", curve: "Courbe (<1 doux, >1 dur)", out_min: "Sortie min", out_max: "Sortie max", smoothing_ms: "Lissage (ms)",
@@ -179,6 +247,7 @@ const T = {
     neutral: "Remettre le souffle au neutre (signal inchangé)",
     velocity: "Vélocité", m_curve: "Vélocité de l’instrument, remodelée", m_fixed: "Vélocité fixe", m_breath: "Vélocité tirée du souffle",
     vel_fixed: "Valeur fixe", vel_min: "Vélocité min (base)", vel_max: "Vélocité max", vel_curve: "Courbe de vélocité",
+    attack_ms: "Attente à l’attaque (ms)", offnote: "À l’arrêt : rien n’est transmis. Appuyez sur Démarrer.",
     dotsHelp: "Les points de couleur indiquent quels modes de vélocité utilisent un réglage. Les réglages en gris ne servent pas dans le mode choisi.",
     monitor: "Contrôle", bin: "Souffle reçu", bout: "Souffle envoyé", lastvel: "Vélocité de la dernière note (reçue → envoyée) :",
     lgBreath: "souffle", lgVel: "vélocité",
@@ -192,7 +261,7 @@ const T = {
     tip_out_max: "Plus grande valeur envoyée. Baissez-la pour limiter le niveau ou la brillance maximum.",
     tip_smoothing_ms: "Adoucit les variations rapides du souffle (0 = désactivé). Ne retarde pas la vélocité.",
     tip_cc11: "Pour les instruments qui réagissent à l’Expression (CC11) plutôt qu’au souffle.",
-    tip_cc7: "Fait varier le volume de la piste avec le souffle. Mieux vaut en général le laisser décoché.",
+    tip_cc7: "Fait bouger le volume de la piste avec le souffle. Pour les applis qui ignorent le CC2, comme BandLab ; sinon, mieux vaut le laisser désactivé.",
     tip_at: "Pour les presets qui utilisent l’aftertouch comme expression.",
     tip_m_curve: "Garde la vélocité de votre instrument (l’accent) et la remodèle avec min, max et courbe.",
     tip_m_fixed: "Toutes les notes ont la même vélocité.",
@@ -200,6 +269,7 @@ const T = {
     tip_vel_fixed: "Vélocité de toutes les notes en mode « Vélocité fixe ».",
     tip_vel_min: "Aucune note ne sera plus douce. Montez-la si les attaques douces sont trop faibles ou muettes.",
     tip_vel_max: "Aucune note ne sera plus forte.",
+    tip_attack_ms: "0 = désactivé. La première note après un silence attend ce temps pendant que votre souffle monte : sa vélocité suit alors votre vraie attaque, au lieu d’être presque au hasard. Les notes parasites en fin de phrase sont supprimées. Les notes liées ne sont pas retardées. Essayez 20.",
     tip_vel_curve: "1 = linéaire. Sous 1 : un jeu modéré donne déjà des vélocités fortes. Au-dessus de 1 : seul un jeu fort y parvient.",
   },
   es: {
@@ -208,6 +278,19 @@ const T = {
     help_windows: "Salida: en Windows 11 elige «Default App Loopback (A)» y activa «Default App Loopback (B)» en tu DAW. En Windows 10 usa un puerto de loopMIDI. En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
     help_linux: "Salida: «Breath Shaper (virtual output)» crea un puerto que tu DAW puede usar (aparece como «Breath Shaper Out»). En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
     help_mac: "Salida: «Breath Shaper (virtual output)» crea un puerto que tu DAW puede usar (aparece como «Breath Shaper Out»). En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
+    help_android: "Salida: «Breath Shaper (virtual output)» crea un instrumento MIDI que las demás apps pueden oír. En tu app de sintetizador, elige «Breath Shaper» como entrada MIDI, y no tu instrumento, para que las notas no lleguen dos veces. Breath Shaper sigue en marcha mientras tocas en la otra app.",
+    a_nomidi: "Este teléfono no admite MIDI.", a_choose: "Elige una entrada y una salida, y pulsa Iniciar.",
+    a_noinput: "No se encontró ningún instrumento MIDI. Conéctalo al puerto USB-C o búscalo por Bluetooth.",
+    a_waiting: "Esperando a {0}: conéctalo o enciéndelo.", a_connecting: "Conectando con {0}…",
+    a_openfail: "No se puede abrir {0}. Desconéctalo, vuelve a conectarlo y pulsa Iniciar.",
+    a_outfail: "No se puede abrir {0}: quizá lo esté usando otra app.",
+    a_listeners0: "Todavía no escucha ninguna app: elige «Breath Shaper» como entrada MIDI en tu app de sintetizador.",
+    a_listeners: "Apps escuchando: {0}",
+    bt: "Buscar un instrumento Bluetooth", bt_scanning: "Buscando… Enciende tu instrumento.",
+    bt_off: "El Bluetooth está apagado. Enciéndelo y vuelve a buscar.",
+    bt_denied: "Breath Shaper no tiene permiso para usar el Bluetooth. Puedes concederlo en los ajustes de Android, en Aplicaciones › Breath Shaper › Permisos.",
+    bt_none: "No se encontró nada. Enciende tu instrumento, desconéctalo de cualquier otra app y vuelve a buscar.",
+    bt_found: "¡Encontrado! Elige tu instrumento en la lista Entrada y pulsa Iniciar.",
     help_other: "Elige tu instrumento como entrada y un puerto virtual como salida; en el DAW, usa el otro lado de ese puerto.",
     breath: "Soplo", ccin: "CC de soplo de entrada", ccout: "CC de soplo de salida",
     in_min: "Entrada mín.", in_max: "Entrada máx.", curve: "Curva (<1 suave, >1 dura)", out_min: "Salida mín.", out_max: "Salida máx.", smoothing_ms: "Suavizado (ms)",
@@ -215,6 +298,7 @@ const T = {
     neutral: "Volver el soplo a neutro (señal sin cambios)",
     velocity: "Velocidad", m_curve: "Velocidad del instrumento, remodelada", m_fixed: "Velocidad fija", m_breath: "Velocidad a partir del soplo",
     vel_fixed: "Valor fijo", vel_min: "Velocidad mín. (base)", vel_max: "Velocidad máx.", vel_curve: "Curva de velocidad",
+    attack_ms: "Espera en el ataque (ms)", offnote: "Detenido: no se envía nada. Pulsa Iniciar.",
     dotsHelp: "Los puntos de color indican qué modos de velocidad usan un ajuste. Los ajustes en gris no se usan en el modo elegido.",
     monitor: "Monitor", bin: "Soplo recibido", bout: "Soplo enviado", lastvel: "Velocidad de la última nota (recibida → enviada):",
     lgBreath: "soplo", lgVel: "velocidad",
@@ -228,7 +312,7 @@ const T = {
     tip_out_max: "Valor máximo enviado. Bájalo para limitar el nivel o el brillo máximo.",
     tip_smoothing_ms: "Suaviza los cambios rápidos del soplo (0 = desactivado). No retrasa la velocidad.",
     tip_cc11: "Para instrumentos que reaccionan a la Expresión (CC11) en lugar del soplo.",
-    tip_cc7: "Mueve el volumen de la pista con el soplo. Normalmente es mejor dejarlo desactivado.",
+    tip_cc7: "Mueve el volumen de la pista con el soplo. Para apps que ignoran el CC2, como BandLab; si no, es mejor dejarlo desactivado.",
     tip_at: "Para presets que usan el aftertouch como expresión.",
     tip_m_curve: "Conserva la velocidad de tu instrumento (el acento) y la remodela con mín., máx. y curva.",
     tip_m_fixed: "Todas las notas tienen la misma velocidad.",
@@ -236,6 +320,7 @@ const T = {
     tip_vel_fixed: "Velocidad de todas las notas en el modo «Velocidad fija».",
     tip_vel_min: "Ninguna nota será más suave. Súbela si los ataques suaves son demasiado débiles o mudos.",
     tip_vel_max: "Ninguna nota será más fuerte.",
+    tip_attack_ms: "0 = desactivado. La primera nota después de un silencio espera este tiempo mientras sube tu soplo: su velocidad sigue así tu ataque real, en lugar de ser casi al azar. Se eliminan las notas parásitas al final de la frase. Las notas ligadas no se retrasan. Prueba con 20.",
     tip_vel_curve: "1 = lineal. Por debajo de 1: tocar moderado ya da velocidades fuertes. Por encima de 1: solo tocando fuerte.",
   },
 };
@@ -249,6 +334,7 @@ const BREATH_ROWS = [
 const VEL_ROWS = [
   ["vel_fixed", 1, 127, 1, ["fixed"]], ["vel_min", 1, 127, 1, ["curve", "breath"]],
   ["vel_max", 1, 127, 1, ["curve", "breath"]], ["vel_curve", 0.2, 4, 0.05, ["curve", "breath"]],
+  ["attack_ms", 0, 60, 1, ["curve", "fixed", "breath"]],
 ];
 const NEUTRAL = { in_min: 0, in_max: 127, curve: 1, out_min: 0, out_max: 127, smoothing_ms: 0 };
 
@@ -256,7 +342,21 @@ let S = {}, OS = "", lang = "en", running = false, statusText = "";
 const $ = id => document.getElementById(id);
 const t = k => (T[lang] && T[lang][k]) || T.en[k] || k;
 
+// On Android the page runs inside the app and calls it directly instead of the local server.
+const native = window.BreathShaperAndroid || null;
+const touch = !!native || matchMedia("(hover: none)").matches;
+const narrow = matchMedia("(max-width: 760px)");
+const setBig = () => document.documentElement.classList.toggle("big", touch || narrow.matches);
+setBig();
+narrow.addEventListener("change", setBig);
+let phone = {}; // Android only: status_key, status_arg, clients, bt
+
 async function api(path, body) {
+  if (native) {
+    const a = JSON.parse(native.call(path, body === undefined ? "" : JSON.stringify(body)));
+    if (a.error) throw new Error(a.error);
+    return a;
+  }
   const opt = body === undefined ? {} :
     { method: "POST", headers: { "Content-Type": "application/json", "X-Breath-Shaper": "1" }, body: JSON.stringify(body) };
   const r = await fetch(path, opt);
@@ -301,15 +401,34 @@ function bindRows(rows) {
 function applyTexts() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
-  document.querySelectorAll("[data-tip]").forEach(e => e.title = t(e.dataset.tip));
-  $("portHelp").textContent = t(OS === "windows" ? "help_windows" : OS === "linux" ? "help_linux" : OS === "darwin" ? "help_mac" : "help_other");
+  $("portHelp").textContent = t({ windows: "help_windows", linux: "help_linux", darwin: "help_mac", android: "help_android" }[OS] || "help_other");
   $("modes").innerHTML = MODES.map(m => `
-    <label title="${t("tip_m_" + m)}"><span class="t"><input type="radio" name="vm" value="${m}"> ${t("m_" + m)}</span>${dots([m])}</label>`).join("");
+    <label data-tip="tip_m_${m}"><span class="t"><input type="radio" name="vm" value="${m}"> ${t("m_" + m)}</span>${dots([m])}</label>`).join("");
   document.querySelectorAll("input[name=vm]").forEach(r => {
     r.checked = r.value === S.vel_mode;
     r.addEventListener("change", () => queue("vel_mode", r.value));
   });
+  document.querySelectorAll("[data-tip]").forEach(e => { e.title = t(e.dataset.tip); if (touch) helpButton(e); });
   renderStatus();
+}
+
+// Touch screens have no tooltips: a "?" opens the same text under the setting.
+function helpButton(label) {
+  const box = label.closest(".row, .ccs") || label;
+  const old = label.querySelector(".q");
+  if (old) { if (old.tipBox) old.tipBox.remove(); old.remove(); }
+  const q = document.createElement("button");
+  q.type = "button"; q.className = "q"; q.textContent = "?"; q.setAttribute("aria-label", "?");
+  (label.querySelector(".t") || label).appendChild(q);
+  q.onclick = ev => {
+    ev.preventDefault();
+    if (q.tipBox) { q.tipBox.remove(); q.tipBox = null; }
+    else {
+      q.tipBox = document.createElement("div"); q.tipBox.className = "tip"; q.tipBox.textContent = t(label.dataset.tip);
+      box.after(q.tipBox);
+    }
+    q.classList.toggle("open", !!q.tipBox);
+  };
 }
 
 function updateModes() {
@@ -328,6 +447,7 @@ function fill() {
 }
 
 function setOptions(sel, list, current) {
+  sel.dataset.list = JSON.stringify(list);
   sel.innerHTML = "";
   for (const n of list) { const o = document.createElement("option"); o.value = o.textContent = n; sel.appendChild(o); }
   if (current && !list.includes(current)) {
@@ -336,12 +456,46 @@ function setOptions(sel, list, current) {
   sel.value = current || (list[0] || "");
 }
 
+function renderPhone() {
+  const say = (k, arg) => t(k).replace("{0}", arg);
+  const virtual = S.out_port === $("outPort").options[0]?.value;
+  $("btRow").hidden = false;
+  $("btSearch").disabled = phone.bt === "bt_scanning";
+  $("btStatus").textContent = phone.bt ? t(phone.bt) : "";
+  $("listeners").hidden = !running || !virtual;
+  $("listeners").textContent = phone.clients ? say("a_listeners", phone.clients) : t("a_listeners0");
+  if (running) return;
+  const key = phone.status_key || ($("inPort").options.length ? "" : "a_noinput");
+  const wait = key === "a_waiting" || key === "a_connecting";
+  $("led").className = "led" + (key && !wait ? " err" : "");
+  $("status").textContent = key ? say(key, phone.status_arg) : t("stopped");
+}
+
 function renderStatus() {
   const isErr = !running && statusText && statusText !== "Stopped";
+  $("cardMonitor").classList.toggle("stopped", !running);
+  $("offNote").hidden = running || isErr || !!(native && (phone.status_key || !$("inPort").options.length));
   $("led").className = "led" + (running ? " on" : isErr ? " err" : "");
   $("status").textContent = running ? statusText : (statusText === "Stopped" || !statusText ? t("stopped") : statusText);
   $("start").textContent = running ? t("restart") : t("start");
+  if (native) renderPhone();
 }
+
+// Called by the Android app when a port, the connection or the Bluetooth search has changed.
+// Keeps what the user is choosing.
+window.nativeStateChanged = async () => {
+  const st = await api("/api/state");
+  phone = st; running = st.running; statusText = st.status;
+  S.in_port = st.settings.in_port; S.out_port = st.settings.out_port;
+  for (const [id, list, saved] of [["inPort", st.inputs, S.in_port], ["outPort", st.outputs, S.out_port]]) {
+    if ($(id).dataset.list === JSON.stringify(list)) continue;
+    const old = JSON.parse($(id).dataset.list), now = $(id).value;
+    const added = list.filter(v => !old.includes(v));
+    // A newly found instrument is most likely the one to play.
+    setOptions($(id), list, running ? saved : id === "inPort" && added.length === 1 ? added[0] : list.includes(now) ? now : saved);
+  }
+  renderStatus();
+};
 
 function applyState(st) {
   S = st.settings; OS = st.os; running = st.running; statusText = st.status;
@@ -349,6 +503,7 @@ function applyState(st) {
   setOptions($("inPort"), st.inputs, S.in_port);
   setOptions($("outPort"), st.outputs, S.out_port);
   if (st.portError) statusText = st.portError;
+  phone = st;
   fill(); renderStatus();
 }
 
@@ -359,7 +514,10 @@ function shape(raw, inMin, inMax, curve, outMin, outMax) {
 
 let lastIn = 0;
 function drawCurve() {
-  const c = $("curveCanvas"), g = c.getContext("2d"), W = c.width, H = c.height, P = 8;
+  const c = $("curveCanvas"), g = c.getContext("2d"), W = 170, H = 170, P = 8;
+  const px = Math.round(W * (window.devicePixelRatio || 1));
+  if (c.width !== px) c.width = c.height = px;
+  g.setTransform(px / W, 0, 0, px / H, 0, 0);
   const X = v => P + v / 127 * (W - 2 * P), Y = v => H - P - v / 127 * (H - 2 * P);
   g.clearRect(0, 0, W, H);
   g.strokeStyle = "#e6e2dc"; g.lineWidth = 1;
@@ -374,16 +532,29 @@ function drawCurve() {
   g.fillStyle = "#24272c"; g.beginPath(); g.arc(X(lastIn), Y(y), 4, 0, 7); g.fill();
 }
 
+function showMonitor(m) {
+  $("bin").style.width = (m.in / 1.27) + "%"; $("vin").textContent = m.in;
+  $("bout").style.width = (m.out / 1.27) + "%"; $("vout").textContent = m.out;
+  if (m.notes) { $("velIn").textContent = m.vel_in; $("velOut").textContent = m.vel_out; }
+  if (m.in !== lastIn) { lastIn = m.in; drawCurve(); }
+}
+
 function monitor() {
+  if (native) {
+    let last = "", next = 0;
+    const tick = now => { // stops by itself while the app is in the background
+      if (now >= next) {
+        next = now + 33;
+        const s = native.call("/api/monitor", "");
+        if (s !== last) { last = s; showMonitor(JSON.parse(s)); }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    return;
+  }
   const es = new EventSource("/api/monitor");
-  es.onmessage = ev => {
-    $("offline").style.display = "none";
-    const m = JSON.parse(ev.data);
-    $("bin").style.width = (m.in / 1.27) + "%"; $("vin").textContent = m.in;
-    $("bout").style.width = (m.out / 1.27) + "%"; $("vout").textContent = m.out;
-    if (m.notes) { $("velIn").textContent = m.vel_in; $("velOut").textContent = m.vel_out; }
-    if (m.in !== lastIn) { lastIn = m.in; drawCurve(); }
-  };
+  es.onmessage = ev => { $("offline").style.display = "none"; showMonitor(JSON.parse(ev.data)); };
   es.onerror = () => { $("offline").style.display = "flex"; };
 }
 
@@ -399,7 +570,8 @@ async function init() {
   $("refresh").onclick = async () => applyState(await api("/api/state"));
   $("start").onclick = async () => applyState(await api("/api/start", { in: $("inPort").value, out: $("outPort").value }));
   $("stop").onclick = async () => applyState(await api("/api/stop", {}));
-  $("quit").onclick = async () => { try { await api("/api/quit", {}); } catch (e) {} window.close();
+  $("btSearch").onclick = () => api("/api/bluetooth", {});
+  $("quit").onclick = async () => { try { await api("/api/quit", {}); } catch (e) {} if (native) return; window.close();
     $("offline").style.display = "flex"; };
   $("lang").onchange = () => { lang = $("lang").value; queue("lang", lang); applyTexts(); };
 

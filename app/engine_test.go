@@ -110,11 +110,11 @@ func TestSmoothing(t *testing.T) {
 		t.Fatal("smoothing should not send at once")
 	}
 	for i := 0; i < 5; i++ { // 10 ms
-		p.SmoothStep(0.002)
+		p.Step(0.002)
 	}
 	mid := p.Monitor().BreathOut
 	for i := 0; i < 100; i++ {
-		p.SmoothStep(0.002)
+		p.Step(0.002)
 	}
 	if mid < 30 || mid > 70 || p.Monitor().BreathOut != 127 {
 		t.Fatalf("mid=%d end=%d", mid, p.Monitor().BreathOut)
@@ -128,5 +128,73 @@ func TestUpdateResends(t *testing.T) {
 	last := r.msgs[len(r.msgs)-1]
 	if last[2] != byte(math.Round(100.0/127*50)) {
 		t.Fatalf("resend: %v", last)
+	}
+}
+
+// What a Travel Clarinet really sends (measured on a recording): the first note of a phrase
+// comes with the breath at 3 or so, 127 follows at once, and small notes appear as it stops.
+func TestAttackWait(t *testing.T) {
+	notes := func(ms int) (on []int, off int) {
+		p, r := newP(func(s *Settings) { s.InMin = 4; s.AttackMs = ms })
+		wait := func(ms int) {
+			for i := 0; i < ms; i += 2 {
+				p.Step(0.002)
+			}
+		}
+		p.Handle([]byte{0xB0, 2, 3})
+		p.Handle([]byte{0x90, 60, 3}) // first note
+		for _, b := range []byte{30, 80, 115} {
+			p.Handle([]byte{0xB0, 2, b})
+			wait(5)
+		}
+		wait(100)
+		p.Handle([]byte{0xB0, 2, 105})
+		p.Handle([]byte{0x80, 60, 0})
+		p.Handle([]byte{0x90, 62, 105}) // tied note
+		if ms > 0 && r.msgs[len(r.msgs)-1][0] != 0x90 {
+			t.Fatal("a tied note must not wait")
+		}
+		p.Handle([]byte{0xB0, 2, 8})
+		p.Handle([]byte{0x80, 62, 0})
+		p.Handle([]byte{0x90, 60, 8}) // flutter at the end of the phrase
+		p.Handle([]byte{0xB0, 2, 1})
+		p.Handle([]byte{0x80, 60, 0})
+		p.Handle([]byte{0x90, 62, 1})
+		wait(200)
+		p.Handle([]byte{0x80, 62, 0})
+		for _, m := range r.msgs {
+			if m[0] == 0x90 && m[2] > 0 {
+				on = append(on, int(m[2]))
+			} else if m[0] == 0x80 {
+				off++
+			}
+		}
+		return
+	}
+	if on, off := notes(0); len(on) != 4 || on[0] != 3 || off != 4 {
+		t.Fatalf("off: %v %d", on, off)
+	}
+	if on, off := notes(20); len(on) != 2 || on[0] != 115 || on[1] != 105 || off != 2 {
+		t.Fatalf("20 ms: %v %d", on, off)
+	}
+}
+
+// A note shorter than the wait is still heard, and every note that starts also stops.
+func TestAttackWaitShortNote(t *testing.T) {
+	p, r := newP(func(s *Settings) { s.AttackMs = 20 })
+	p.Handle([]byte{0xB0, 2, 90})
+	p.Handle([]byte{0x90, 60, 2})
+	p.Step(0.004)
+	p.Handle([]byte{0x90, 60, 0})
+	n := len(r.msgs)
+	if n != 3 || r.msgs[1][2] != 90 || r.msgs[2][2] != 0 {
+		t.Fatalf("%v", r.msgs)
+	}
+	// without any breath message (a keyboard), nothing waits
+	p, r = newP(func(s *Settings) { s.AttackMs = 20 })
+	p.Handle([]byte{0x90, 60, 70})
+	p.Handle([]byte{0x80, 60, 0})
+	if len(r.msgs) != 2 || r.msgs[0][2] != 70 {
+		t.Fatalf("%v", r.msgs)
 	}
 }
