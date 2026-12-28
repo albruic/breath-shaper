@@ -68,6 +68,13 @@
   .q.open { color: #fff; background: var(--accent); border-color: var(--accent); }
   .tip { font-size: 13px; color: #555; background: #faf6f1; border-left: 3px solid var(--accent);
          border-radius: 0 6px 6px 0; padding: 6px 10px; margin: 2px 0 8px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .presets button { border-radius: 20px; padding: 6px 16px; }
+  .presets .on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .presets .changed { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .presetEdit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .presetEdit input { font: inherit; padding: 5px 8px; border: 1px solid #c9c5bc; border-radius: 6px; background: #fff; width: 220px; min-width: 0; flex: 0 1 auto; }
+  .big .presets button { padding: 9px 18px; } .big .presetEdit input { font-size: 16px; padding: 8px 10px; flex: 1 1 160px; max-width: 320px; }
   [hidden] { display: none !important; }
   /* Narrow windows: one column, the monitor right under the ports */
   @media (max-width: 760px) {
@@ -122,6 +129,14 @@
     <div class="help" id="listeners" hidden></div>
     <div id="btRow" hidden><button class="link" id="btSearch" data-t="bt"></button><div class="help" id="btStatus"></div></div>
     <div class="help" id="portHelp"></div>
+  </section>
+
+  <section class="card wide" id="cardPresets">
+    <h2 data-t="presets"></h2>
+    <div class="presets" id="presets"></div>
+    <div class="help" id="presetNote"></div>
+    <div class="presetEdit"><input type="text" id="presetName" maxlength="40" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done">
+      <button id="presetSave"></button><button class="link" id="presetDelete" hidden></button></div>
   </section>
 
   <section class="card">
@@ -196,6 +211,10 @@ const T = {
     neutral: "Reset breath to neutral (unchanged signal)",
     velocity: "Velocity", m_curve: "Controller velocity, reshaped", m_fixed: "Fixed velocity", m_breath: "Velocity from breath",
     vel_fixed: "Fixed value", vel_min: "Velocity min (base)", vel_max: "Velocity max", vel_curve: "Velocity curve",
+    presets: "Saved settings", p_save: "Save", p_update: "Update", p_name: "Name (e.g. Piano)",
+    p_none: "Nothing saved yet. Set up a sound, type a name, then press Save.",
+    p_changed: "“{0}” has been changed. Press Update to keep the changes.",
+    p_delete: "Delete “{0}”", p_sure: "Press again to delete “{0}”",
     attack_ms: "Attack wait (ms)", offnote: "Stopped: nothing is sent. Press Start.",
     dotsHelp: "Coloured dots show which velocity modes use a setting. Grey settings are not used by the selected mode.",
     monitor: "Monitor", bin: "Breath in", bout: "Breath out", lastvel: "Last note velocity (in → out):",
@@ -218,7 +237,7 @@ const T = {
     tip_vel_fixed: "Velocity of every note in “Fixed velocity” mode.",
     tip_vel_min: "No note will be softer than this. Raise it if soft attacks are too weak or silent.",
     tip_vel_max: "No note will be louder than this.",
-    tip_attack_ms: "0 = off. The first note after a silence waits this long while your breath rises, so that its velocity follows your real attack instead of being almost random. Stray notes at the end of a phrase are removed. Tied notes are not delayed. Try 15.",
+    tip_attack_ms: "0 = off. The first note after a silence waits up to this long while your breath rises (less if it reaches Input max sooner), so that its velocity follows your real attack instead of being almost random. Stray notes at the end of a phrase are removed. Tied notes are not delayed. Try 15.",
     tip_vel_curve: "1 = linear. Below 1: moderate playing already gives strong velocities. Above 1: only strong playing does.",
   },
   fr: {
@@ -247,6 +266,10 @@ const T = {
     neutral: "Remettre le souffle au neutre (signal inchangé)",
     velocity: "Vélocité", m_curve: "Vélocité de l’instrument, remodelée", m_fixed: "Vélocité fixe", m_breath: "Vélocité tirée du souffle",
     vel_fixed: "Valeur fixe", vel_min: "Vélocité min (base)", vel_max: "Vélocité max", vel_curve: "Courbe de vélocité",
+    presets: "Réglages enregistrés", p_save: "Enregistrer", p_update: "Mettre à jour", p_name: "Nom (ex. Piano)",
+    p_none: "Rien d’enregistré pour l’instant. Réglez un son, tapez un nom, puis appuyez sur Enregistrer.",
+    p_changed: "« {0} » a été modifié. Appuyez sur Mettre à jour pour garder les changements.",
+    p_delete: "Supprimer « {0} »", p_sure: "Appuyez encore pour supprimer « {0} »",
     attack_ms: "Attente à l’attaque (ms)", offnote: "À l’arrêt : rien n’est transmis. Appuyez sur Démarrer.",
     dotsHelp: "Les points de couleur indiquent quels modes de vélocité utilisent un réglage. Les réglages en gris ne servent pas dans le mode choisi.",
     monitor: "Contrôle", bin: "Souffle reçu", bout: "Souffle envoyé", lastvel: "Vélocité de la dernière note (reçue → envoyée) :",
@@ -269,7 +292,7 @@ const T = {
     tip_vel_fixed: "Vélocité de toutes les notes en mode « Vélocité fixe ».",
     tip_vel_min: "Aucune note ne sera plus douce. Montez-la si les attaques douces sont trop faibles ou muettes.",
     tip_vel_max: "Aucune note ne sera plus forte.",
-    tip_attack_ms: "0 = désactivé. La première note après un silence attend ce temps pendant que votre souffle monte : sa vélocité suit alors votre vraie attaque, au lieu d’être presque au hasard. Les notes parasites en fin de phrase sont supprimées. Les notes liées ne sont pas retardées. Essayez 15.",
+    tip_attack_ms: "0 = désactivé. La première note après un silence attend au plus ce temps pendant que votre souffle monte (moins s’il atteint Entrée max avant) : sa vélocité suit alors votre vraie attaque, au lieu d’être presque au hasard. Les notes parasites en fin de phrase sont supprimées. Les notes liées ne sont pas retardées. Essayez 15.",
     tip_vel_curve: "1 = linéaire. Sous 1 : un jeu modéré donne déjà des vélocités fortes. Au-dessus de 1 : seul un jeu fort y parvient.",
   },
   es: {
@@ -298,6 +321,10 @@ const T = {
     neutral: "Volver el soplo a neutro (señal sin cambios)",
     velocity: "Velocidad", m_curve: "Velocidad del instrumento, remodelada", m_fixed: "Velocidad fija", m_breath: "Velocidad a partir del soplo",
     vel_fixed: "Valor fijo", vel_min: "Velocidad mín. (base)", vel_max: "Velocidad máx.", vel_curve: "Curva de velocidad",
+    presets: "Ajustes guardados", p_save: "Guardar", p_update: "Guardar cambios", p_name: "Nombre (p. ej. Piano)",
+    p_none: "Todavía no hay nada guardado. Ajusta un sonido, escribe un nombre y pulsa Guardar.",
+    p_changed: "«{0}» ha cambiado. Pulsa Guardar cambios para conservarlos.",
+    p_delete: "Eliminar «{0}»", p_sure: "Pulsa otra vez para eliminar «{0}»",
     attack_ms: "Espera en el ataque (ms)", offnote: "Detenido: no se envía nada. Pulsa Iniciar.",
     dotsHelp: "Los puntos de color indican qué modos de velocidad usan un ajuste. Los ajustes en gris no se usan en el modo elegido.",
     monitor: "Monitor", bin: "Soplo recibido", bout: "Soplo enviado", lastvel: "Velocidad de la última nota (recibida → enviada):",
@@ -320,7 +347,7 @@ const T = {
     tip_vel_fixed: "Velocidad de todas las notas en el modo «Velocidad fija».",
     tip_vel_min: "Ninguna nota será más suave. Súbela si los ataques suaves son demasiado débiles o mudos.",
     tip_vel_max: "Ninguna nota será más fuerte.",
-    tip_attack_ms: "0 = desactivado. La primera nota después de un silencio espera este tiempo mientras sube tu soplo: su velocidad sigue así tu ataque real, en lugar de ser casi al azar. Se eliminan las notas parásitas al final de la frase. Las notas ligadas no se retrasan. Prueba con 15.",
+    tip_attack_ms: "0 = desactivado. La primera nota después de un silencio espera como máximo este tiempo mientras sube tu soplo (menos si llega antes a Entrada máx.): su velocidad sigue así tu ataque real, en lugar de ser casi al azar. Se eliminan las notas parásitas al final de la frase. Las notas ligadas no se retrasan. Prueba con 15.",
     tip_vel_curve: "1 = lineal. Por debajo de 1: tocar moderado ya da velocidades fuertes. Por encima de 1: solo tocando fuerte.",
   },
 };
@@ -380,6 +407,58 @@ function buildRows(container, rows) {
 
 function fmt(k, v) { return (k === "curve" || k === "vel_curve") ? Number(v).toFixed(2) : String(Math.round(v)); }
 
+// Saved settings: what belongs to a sound, so neither the ports nor the instrument's own controller
+const SOUND_KEYS = BREATH_ROWS.concat(VEL_ROWS).map(r => r[0]).concat("breath_cc_out", "copy_cc11", "copy_cc7", "copy_aftertouch", "vel_mode");
+let chosen = "", confirmDelete = false;
+const presetList = () => Array.isArray(S.presets) ? S.presets : [];
+const findPreset = name => presetList().find(p => p.name === name);
+const matches = p => SOUND_KEYS.every(k => !(k in p.values) || p.values[k] === S[k] || Math.abs(p.values[k] - S[k]) < 1e-6);
+
+function renderPresets() {
+  if (!findPreset(chosen)) chosen = (presetList().find(matches) || { name: "" }).name;
+  const box = $("presets"), cur = findPreset(chosen), changed = !!cur && !matches(cur);
+  box.textContent = "";
+  for (const p of presetList()) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = p.name + (p === cur && changed ? " *" : "");
+    if (p === cur) b.className = changed ? "changed" : "on";
+    b.onclick = () => {
+      chosen = p.name; $("presetName").value = ""; confirmDelete = false;
+      for (const k of SOUND_KEYS) if (k in p.values) queue(k, p.values[k]);
+      fill();
+    };
+    box.appendChild(b);
+  }
+  const say = k => t(k).replace("{0}", chosen);
+  const typed = $("presetName").value.trim();
+  $("presetNote").textContent = changed ? say("p_changed") : presetList().length ? "" : t("p_none");
+  $("presetNote").hidden = !$("presetNote").textContent;
+  $("presetName").placeholder = t("p_name");
+  $("presetSave").textContent = t((typed ? findPreset(typed) : changed) ? "p_update" : "p_save");
+  $("presetDelete").hidden = !cur;
+  $("presetDelete").textContent = say(confirmDelete ? "p_sure" : "p_delete");
+}
+
+function savePreset() {
+  const cur = findPreset(chosen); // no name typed: updates the current one, if it has been changed
+  const name = $("presetName").value.trim() || (cur && !matches(cur) ? chosen : "");
+  if (!name) { $("presetName").focus(); return; }
+  const p = { name, values: {} };
+  for (const k of SOUND_KEYS) p.values[k] = S[k];
+  const list = presetList().slice(), i = list.findIndex(x => x.name === name);
+  if (i < 0) list.push(p); else list[i] = p;
+  chosen = name; $("presetName").value = ""; confirmDelete = false;
+  $("presetName").blur();
+  queue("presets", list);
+}
+
+function deletePreset() {
+  if (!confirmDelete) { confirmDelete = true; renderPresets(); return; }
+  const name = chosen;
+  confirmDelete = false; chosen = "";
+  queue("presets", presetList().filter(p => p.name !== name));
+}
+
 let pending = {}, timer = null;
 function queue(k, v) {
   pending[k] = v; S[k] = v;
@@ -388,7 +467,7 @@ function queue(k, v) {
     const p = pending; pending = {};
     try { S = Object.assign(S, await api("/api/settings", p)); } catch (e) { console.error(e); }
   }, 80);
-  drawCurve(); updateModes();
+  drawCurve(); updateModes(); renderPresets();
 }
 
 function bindRows(rows) {
@@ -409,7 +488,7 @@ function applyTexts() {
     r.addEventListener("change", () => queue("vel_mode", r.value));
   });
   document.querySelectorAll("[data-tip]").forEach(e => { e.title = t(e.dataset.tip); if (touch) helpButton(e); });
-  renderStatus();
+  renderStatus(); renderPresets();
 }
 
 // Touch screens have no tooltips: a "?" opens the same text under the setting.
@@ -443,7 +522,7 @@ function fill() {
   for (const k of ["breath_cc_in", "breath_cc_out"]) $(k).value = S[k];
   for (const k of ["copy_cc11", "copy_cc7", "copy_aftertouch"]) $(k).checked = !!S[k];
   document.querySelectorAll("input[name=vm]").forEach(r => r.checked = r.value === S.vel_mode);
-  updateModes(); drawCurve();
+  updateModes(); drawCurve(); renderPresets();
 }
 
 function setOptions(sel, list, current) {
@@ -566,6 +645,10 @@ async function init() {
     $(k).addEventListener("change", () => queue(k, Math.max(0, Math.min(127, Number($(k).value) || 0))));
   for (const k of ["copy_cc11", "copy_cc7", "copy_aftertouch"])
     $(k).addEventListener("change", () => queue(k, $(k).checked));
+  $("presetSave").onclick = savePreset;
+  $("presetDelete").onclick = deletePreset;
+  $("presetName").addEventListener("input", renderPresets);
+  $("presetName").addEventListener("keydown", e => { if (e.key === "Enter") savePreset(); });
   $("neutral").onclick = () => { for (const k in NEUTRAL) queue(k, NEUTRAL[k]); fill(); };
   $("refresh").onclick = async () => applyState(await api("/api/state"));
   $("start").onclick = async () => applyState(await api("/api/start", { in: $("inPort").value, out: $("outPort").value }));

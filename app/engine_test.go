@@ -250,3 +250,30 @@ func TestAttackWaitLateBreath(t *testing.T) {
 		t.Fatal("a tied note must not wait")
 	}
 }
+
+// Nothing to wait for once the breath is at its maximum.
+func TestAttackWaitFullBreath(t *testing.T) {
+	p, r := newP(func(s *Settings) { s.AttackMs = 30; s.InMax = 120 })
+	p.Handle([]byte{0xB0, 2, 2})
+	p.Handle([]byte{0x90, 60, 5})
+	p.Handle([]byte{0xB0, 2, 80})
+	p.Step(0.004)
+	n := len(r.msgs)
+	p.Handle([]byte{0xB0, 2, 122})
+	if len(r.msgs) != n+2 || r.msgs[n][0] != 0xB0 || r.msgs[n+1][0] != 0x90 || r.msgs[n+1][2] != 122 {
+		t.Fatalf("%v", r.msgs)
+	}
+	p.Handle([]byte{0x80, 60, 0})
+	p.Handle([]byte{0x90, 61, 121}) // tied
+	if m := r.msgs[len(r.msgs)-1]; m[1] != 61 || m[2] != 121 {
+		t.Fatalf("%v", m)
+	}
+	// breath message ahead of the note
+	p, r = newP(func(s *Settings) { s.AttackMs = 30 })
+	p.Handle([]byte{0xB0, 2, 2})
+	p.Handle([]byte{0xB0, 2, 127})
+	p.Handle([]byte{0x90, 60, 9})
+	if m := r.msgs[len(r.msgs)-1]; m[0] != 0x90 || m[2] != 127 {
+		t.Fatalf("%v", r.msgs)
+	}
+}

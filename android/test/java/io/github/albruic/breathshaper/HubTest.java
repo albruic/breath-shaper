@@ -244,6 +244,28 @@ public class HubTest {
         check(heard.toString().endsWith("903c78, 803c00, 903e6e, b00206, 803e00, b00201]"), "tied note at once, no flutter");
         set("{\"attack_ms\":0,\"vel_curve\":0.75}");
 
+        test("attack wait: a full breath does not wait");
+        set("{\"attack_ms\":200,\"vel_curve\":1}");
+        cl.play(0xB0, 2, 3);
+        heard.clear();
+        cl.play(0x90, 60, 3); cl.play(0xB0, 2, 60);
+        Thread.sleep(30);
+        check(!heard.toString().contains("903c"), "waits");
+        long t2 = System.nanoTime();
+        cl.play(0xB0, 2, 127);
+        awaitHeard("903c7f");
+        check(System.nanoTime() - t2 < 100e6, "at once");
+        cl.play(0x80, 60, 0);
+        set("{\"attack_ms\":0,\"vel_curve\":0.75}");
+
+        test("saved settings survive");
+        set("{\"presets\":[{\"name\":\"Piano d\u2019été\",\"values\":{\"vel_min\":30}}]}");
+        set("{\"vel_min\":1}");
+        check(hub.settingsJson().getJSONArray("presets").getJSONObject(0).getString("name").equals("Piano d\u2019été"), "kept");
+        Engine.Settings again = new Engine.Settings();
+        Hub.apply(again, new JSONObject(hub.settingsJson().toString()));
+        check(again.presets.contains("vel_min") && again.vel_min == 1, "written and read again");
+
         test("the synth app leaves and returns");
         synthLeaves();
         check(hub.state().getInt("clients") == 0 && hub.isRunning(), "still running");

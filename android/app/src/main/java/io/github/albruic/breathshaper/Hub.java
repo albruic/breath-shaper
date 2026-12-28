@@ -184,6 +184,8 @@ final class Hub {
         s.vel_min = j.optInt("vel_min", s.vel_min);
         s.vel_max = j.optInt("vel_max", s.vel_max);
         s.vel_curve = j.optDouble("vel_curve", s.vel_curve);
+        JSONArray presets = j.optJSONArray("presets");
+        if (presets != null) s.presets = presets.toString();
     }
 
     JSONObject settingsJson() {
@@ -200,7 +202,8 @@ final class Hub {
                         .put("copy_cc11", s.copy_cc11).put("copy_cc7", s.copy_cc7)
                         .put("copy_aftertouch", s.copy_aftertouch)
                         .put("vel_fixed", s.vel_fixed).put("vel_min", s.vel_min)
-                        .put("vel_max", s.vel_max).put("vel_curve", s.vel_curve);
+                        .put("vel_max", s.vel_max).put("vel_curve", s.vel_curve)
+                        .put("presets", new JSONArray(s.presets));
             } catch (JSONException e) {
                 throw new IllegalStateException(e);
             }

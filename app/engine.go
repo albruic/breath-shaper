@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"math"
 	"sync"
 )
@@ -27,6 +28,8 @@ type Settings struct {
 	VelCurve       float64 `json:"vel_curve"`
 	AttackMs       int     `json:"attack_ms"` // 0 = off
 	Lang           string  `json:"lang"`
+
+	Presets json.RawMessage `json:"presets,omitempty"` // [{name, values}], used by the window only
 }
 
 func DefaultSettings() Settings {
@@ -221,11 +224,13 @@ func (p *Processor) Handle(msg []byte) {
 			p.current = p.target()
 			p.sendBreath()
 		}
+		p.fullBreath()
 		return
 	}
 	if kind == 0x90 && d2 > 0 {
 		if p.mustWait(d2) {
 			p.pending = append(p.pending, [3]byte{msg[0], msg[1], msg[2]})
+			p.fullBreath()
 			return
 		}
 		p.noteOn(msg[0], msg[1], d2, shapeVelocity(d2, &p.S, p.rawBreath))
@@ -271,6 +276,19 @@ func (p *Processor) noteOn(status, note byte, velIn, velOut int) {
 	p.playing[[2]byte{status & 0x0F, note}] = true
 	p.idleMs = 0
 	p.send([]byte{status, note, byte(velOut)})
+}
+
+// fullBreath ends the wait early when the breath is already at its maximum: waiting longer
+// would only delay the note.
+func (p *Processor) fullBreath() {
+	g, top := p.S.gate(), p.S.InMax
+	if top <= g {
+		top = 127
+	}
+	if len(p.pending) > 0 && p.level >= g && p.openMs < float64(p.S.AttackMs) && p.peak >= top {
+		p.openMs = float64(p.S.AttackMs)
+		p.flushPending()
+	}
 }
 
 // flushPending starts the notes held back, with the velocity of the attack measured meanwhile.

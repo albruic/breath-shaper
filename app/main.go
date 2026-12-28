@@ -174,8 +174,15 @@ func (a *App) routes() http.Handler {
 		}
 		delete(body, "in_port") // ports change only through /api/start
 		delete(body, "out_port")
+		presets, change := body["presets"]
+		delete(body, "presets") // a fresh copy below: other copies of the settings share the old one
 		patch, _ := json.Marshal(body)
-		s := a.proc.Update(func(s *Settings) { json.Unmarshal(patch, s) })
+		s := a.proc.Update(func(s *Settings) {
+			json.Unmarshal(patch, s)
+			if change && len(presets) > 0 && presets[0] == '[' {
+				s.Presets = presets
+			}
+		})
 		a.save()
 		writeJSON(w, s)
 	})

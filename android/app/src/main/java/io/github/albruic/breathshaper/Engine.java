@@ -25,6 +25,7 @@ final class Engine {
         boolean copy_cc11, copy_cc7, copy_aftertouch;
         int vel_fixed = 100, vel_min = 1, vel_max = 127;
         int attack_ms = 0; // 0 = off
+        String presets = "[]"; // [{name, values}], used by the window only
 
         /** Keeps every value in a valid range. */
         void sanitize() {
@@ -212,11 +213,13 @@ final class Engine {
                 } else {
                     wakeSmoothing();
                 }
+                fullBreath();
                 return;
             }
             if (kind == 0x90 && d2 > 0) {
                 if (mustWait(d2)) {
                     pending.add(new byte[] {msg[0], msg[1], msg[2]});
+                    fullBreath();
                     return;
                 }
                 noteOn(msg[0], msg[1], d2, shapeVelocity(d2, s, rawBreath));
@@ -268,6 +271,16 @@ final class Engine {
             playing.add((status & 0x0F) << 8 | note & 0xFF);
             idleMs = 0;
             send(status, note, (byte) velOut);
+        }
+
+        /** Ends the wait early when the breath is already at its maximum: waiting longer would only
+         * delay the note. */
+        private void fullBreath() {
+            int g = s.gate(), top = s.in_max <= g ? 127 : s.in_max;
+            if (!pending.isEmpty() && attackRunning() && peak >= top) {
+                openMs = s.attack_ms;
+                flushPending();
+            }
         }
 
         /** Starts the notes held back, with the velocity of the attack measured meanwhile. */
