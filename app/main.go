@@ -17,14 +17,16 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
-const Version = "2.1.0"
+const Version = "2.2.0-test1"
 
 //go:embed ui
 var uiFiles embed.FS
@@ -120,7 +122,20 @@ func (a *App) state() map[string]any {
 	if err != nil {
 		st["portError"] = err.Error()
 	}
+	if b, ok := a.backend.(interface{ Virtual() (string, string) }); ok {
+		// Windows: can the program create its own port, and otherwise why not?
+		st["virtual"], st["virtualDetail"] = b.Virtual()
+	}
 	return st
+}
+
+// quit ends the program properly: notes off, then our own port taken away.
+func (a *App) quit() {
+	a.stop()
+	if b, ok := a.backend.(interface{ Quit() }); ok {
+		b.Quit()
+	}
+	os.Exit(0)
 }
 
 func nonNil(s []string) []string {
@@ -206,7 +221,7 @@ func (a *App) routes() http.Handler {
 	})
 	mux.HandleFunc("/api/quit", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"ok": true})
-		go func() { time.Sleep(200 * time.Millisecond); a.stop(); os.Exit(0) }()
+		go func() { time.Sleep(200 * time.Millisecond); a.quit() }()
 	})
 	mux.HandleFunc("/api/monitor", func(w http.ResponseWriter, r *http.Request) {
 		fl, ok := w.(http.Flusher)
@@ -307,6 +322,11 @@ func main() {
 		a.backend = newSystemBackend()
 	}
 	a.proc = NewProcessor(a.load())
+
+	// Closing the text window ends the program properly too.
+	closed := make(chan os.Signal, 1)
+	signal.Notify(closed, os.Interrupt, syscall.SIGTERM)
+	go func() { <-closed; a.quit() }()
 
 	// Smoothing and the attack wait run on their own clock.
 	go func() {

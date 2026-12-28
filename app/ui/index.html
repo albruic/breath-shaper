@@ -230,6 +230,12 @@ const T = {
   en: {
     quit: "Quit", ports: "MIDI ports", input: "Input (your controller)", output: "Output (virtual port)",
     refresh: "Refresh", start: "Start", restart: "Restart", stop: "Stop", stopped: "Stopped",
+    help_windows_own: "Output: “Breath Shaper (virtual output)” creates a MIDI port that your DAW sees as “Breath Shaper”. Start Breath Shaper before your DAW. In the DAW, disable your controller itself so that notes do not arrive twice.",
+    port_preview: "This port uses a preview of Microsoft’s MIDI software.",
+    port_old: "Breath Shaper can create its own port only on Windows 11 version 25H2 or later.",
+    port_missing: "To let Breath Shaper create its own port, keep the file Windows.Devices.Midi2.dll next to the program.",
+    port_error: "Breath Shaper could not create its own port: {0}.",
+    port_wait: "Looking for the MIDI service of Windows…",
     help_windows: "Output: on Windows 11 choose “Default App Loopback (A)” and enable “Default App Loopback (B)” in your DAW. On Windows 10 use a loopMIDI port. In the DAW, disable your controller itself so that notes do not arrive twice.",
     help_linux: "Output: “Breath Shaper (virtual output)” creates a port that your DAW can use (it appears as “Breath Shaper Out”). In the DAW, disable your controller itself so that notes do not arrive twice.",
     help_mac: "Output: “Breath Shaper (virtual output)” creates a port that your DAW can use (it appears as “Breath Shaper Out”). In the DAW, disable your controller itself so that notes do not arrive twice.",
@@ -305,6 +311,12 @@ const T = {
   fr: {
     quit: "Quitter", ports: "Ports MIDI", input: "Entrée (votre instrument)", output: "Sortie (port virtuel)",
     refresh: "Actualiser", start: "Démarrer", restart: "Redémarrer", stop: "Arrêter", stopped: "Arrêté",
+    help_windows_own: "Sortie : « Breath Shaper (virtual output) » crée un port MIDI que votre DAW voit sous le nom « Breath Shaper ». Lancez Breath Shaper avant votre DAW. Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
+    port_preview: "Ce port utilise une version préliminaire du logiciel MIDI de Microsoft.",
+    port_old: "Breath Shaper ne peut créer son propre port que sous Windows 11 version 25H2 ou plus récente.",
+    port_missing: "Pour que Breath Shaper crée son propre port, gardez le fichier Windows.Devices.Midi2.dll à côté du programme.",
+    port_error: "Breath Shaper n’a pas pu créer son propre port : {0}.",
+    port_wait: "Recherche du service MIDI de Windows…",
     help_windows: "Sortie : sous Windows 11, choisissez « Default App Loopback (A) » et activez « Default App Loopback (B) » dans votre DAW. Sous Windows 10, utilisez un port loopMIDI. Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
     help_linux: "Sortie : « Breath Shaper (virtual output) » crée un port utilisable par votre DAW (il apparaît sous le nom « Breath Shaper Out »). Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
     help_mac: "Sortie : « Breath Shaper (virtual output) » crée un port utilisable par votre DAW (il apparaît sous le nom « Breath Shaper Out »). Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
@@ -380,6 +392,12 @@ const T = {
   es: {
     quit: "Salir", ports: "Puertos MIDI", input: "Entrada (tu instrumento)", output: "Salida (puerto virtual)",
     refresh: "Actualizar", start: "Iniciar", restart: "Reiniciar", stop: "Detener", stopped: "Detenido",
+    help_windows_own: "Salida: «Breath Shaper (virtual output)» crea un puerto MIDI que tu DAW ve con el nombre «Breath Shaper». Abre Breath Shaper antes que tu DAW. En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
+    port_preview: "Este puerto usa una versión preliminar del software MIDI de Microsoft.",
+    port_old: "Breath Shaper solo puede crear su propio puerto en Windows 11 versión 25H2 o posterior.",
+    port_missing: "Para que Breath Shaper cree su propio puerto, deja el archivo Windows.Devices.Midi2.dll junto al programa.",
+    port_error: "Breath Shaper no ha podido crear su propio puerto: {0}.",
+    port_wait: "Buscando el servicio MIDI de Windows…",
     help_windows: "Salida: en Windows 11 elige «Default App Loopback (A)» y activa «Default App Loopback (B)» en tu DAW. En Windows 10 usa un puerto de loopMIDI. En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
     help_linux: "Salida: «Breath Shaper (virtual output)» crea un puerto que tu DAW puede usar (aparece como «Breath Shaper Out»). En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
     help_mac: "Salida: «Breath Shaper (virtual output)» crea un puerto que tu DAW puede usar (aparece como «Breath Shaper Out»). En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
@@ -714,10 +732,24 @@ function bindRows(rows) {
   }
 }
 
+function renderPortHelp() {
+  const own = phone && phone.virtual, why = own && phone.virtualDetail;
+  const text = [t({ windows: own === "ok" ? "help_windows_own" : "help_windows", linux: "help_linux", darwin: "help_mac", android: "help_android" }[OS] || "help_other")];
+  // Windows only: can the program create its own port?
+  if (own === "ok" && why === "preview") text.push(t("port_preview"));
+  if (own && own !== "ok") text.push(t("port_" + own).replace("{0}", () => why));
+  $("portHelp").textContent = text.join(" ");
+}
+
+// Windows starts its MIDI service when it is asked for: look again a little later.
+function lookAgain(st) {
+  if (st.virtual === "wait") setTimeout(() => window.nativeStateChanged(), 1500);
+}
+
 function applyTexts() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
-  $("portHelp").textContent = t({ windows: "help_windows", linux: "help_linux", darwin: "help_mac", android: "help_android" }[OS] || "help_other");
+  renderPortHelp();
   $("modes").innerHTML = MODES.map(m => `
     <label data-tip="tip_m_${m}"><span class="t"><input type="radio" name="vm" value="${m}"> ${t("m_" + m)}</span>${dots([m])}</label>`).join("");
   document.querySelectorAll("input[name=vm]").forEach(r => {
@@ -814,7 +846,7 @@ window.nativeStateChanged = async () => {
     // A newly found instrument is most likely the one to play.
     setOptions($(id), list, running ? saved : id === "inPort" && added.length === 1 ? added[0] : list.includes(now) ? now : saved);
   }
-  renderStatus();
+  renderPortHelp(); renderStatus(); lookAgain(st);
 };
 
 function applyState(st) {
@@ -826,7 +858,7 @@ function applyState(st) {
   phone = st;
   if (S.in_port !== linkPort) { linkPort = S.in_port; $("exLink").value = /bluetooth/i.test(S.in_port) ? "1" : ""; }
   dropOldExamples();
-  fill(); renderStatus();
+  fill(); renderPortHelp(); renderStatus(); lookAgain(st);
 }
 
 function shape(raw, inMin, inMax, curve, outMin, outMax) {

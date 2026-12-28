@@ -6,11 +6,16 @@ import (
 	"fmt"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
 // Windows MIDI through winmm (works with loopMIDI and with the loopback ports of
-// Windows MIDI Services on Windows 11).
+// Windows MIDI Services on Windows 11). The port that Breath Shaper creates itself is in
+// midi_windows_virtual.go.
+
+// VirtualOut is the output choice that creates a port other programs connect to.
+const VirtualOut = "Breath Shaper (virtual output)"
 
 var (
 	winmm               = syscall.NewLazyDLL("winmm.dll")
@@ -21,6 +26,8 @@ var (
 	pMidiInStop         = winmm.NewProc("midiInStop")
 	pMidiInReset        = winmm.NewProc("midiInReset")
 	pMidiInClose        = winmm.NewProc("midiInClose")
+	pMidiInMessage      = winmm.NewProc("midiInMessage")
+	pMidiOutMessage     = winmm.NewProc("midiOutMessage")
 	pMidiOutGetNumDevs  = winmm.NewProc("midiOutGetNumDevs")
 	pMidiOutGetDevCapsW = winmm.NewProc("midiOutGetDevCapsW")
 	pMidiOutOpen        = winmm.NewProc("midiOutOpen")
@@ -32,7 +39,23 @@ var (
 const (
 	callbackFunction = 0x00030000
 	mimData          = 0x3C3
+
+	drvQueryDeviceInterface     = 0x80C
+	drvQueryDeviceInterfaceSize = 0x80D
 )
+
+// portPath gives the identifier that Windows uses for a port, which says what made it.
+func portPath(message *syscall.LazyProc, port uintptr) string {
+	var size uint32
+	if r, _, _ := message.Call(port, drvQueryDeviceInterfaceSize, uintptr(unsafe.Pointer(&size)), 0); r != 0 || size < 2 || size > 4096 {
+		return ""
+	}
+	buf := make([]uint16, size/2+1)
+	if r, _, _ := message.Call(port, drvQueryDeviceInterface, uintptr(unsafe.Pointer(&buf[0])), uintptr(size)); r != 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf)
+}
 
 type midiInCaps struct {
 	Mid, Pid      uint16
@@ -54,29 +77,58 @@ type midiOutCaps struct {
 
 type winBackend struct{}
 
-func newSystemBackend() Backend { return winBackend{} }
+func newSystemBackend() Backend {
+	getVirtualPort() // starts looking for the MIDI API of Windows 11
+	return winBackend{}
+}
 
-func (winBackend) Ports() ([]string, []string, error) {
-	var ins, outs []string
+// Virtual says whether Breath Shaper can create its own port here, and otherwise why not.
+func (winBackend) Virtual() (state, detail string) {
+	return getVirtualPort().Available(time.Second)
+}
+
+// Quit removes the port of Breath Shaper.
+func (winBackend) Quit() { getVirtualPort().Close() }
+
+func (b winBackend) Ports() ([]string, []string, error) {
+	ins, _, outs, _ := winPorts()
+	if state, _ := b.Virtual(); state == "ok" {
+		outs = append([]string{VirtualOut}, outs...)
+	}
+	return ins, outs, nil
+}
+
+// winPorts lists the ports of Windows without our own one: names and winmm numbers.
+func winPorts() (ins []string, inIDs []uintptr, outs []string, outIDs []uintptr) {
 	n, _, _ := pMidiInGetNumDevs.Call()
 	for i := uintptr(0); i < n; i++ {
 		var c midiInCaps
 		if r, _, _ := pMidiInGetDevCapsW.Call(i, uintptr(unsafe.Pointer(&c)), unsafe.Sizeof(c)); r == 0 {
-			ins = append(ins, syscall.UTF16ToString(c.Pname[:]))
+			name := syscall.UTF16ToString(c.Pname[:])
+			if ownPort(name, portPath(pMidiInMessage, i)) {
+				continue
+			}
+			ins = append(ins, name)
 		} else {
 			ins = append(ins, fmt.Sprintf("MIDI input %d", i))
 		}
+		inIDs = append(inIDs, i)
 	}
 	n, _, _ = pMidiOutGetNumDevs.Call()
 	for i := uintptr(0); i < n; i++ {
 		var c midiOutCaps
 		if r, _, _ := pMidiOutGetDevCapsW.Call(i, uintptr(unsafe.Pointer(&c)), unsafe.Sizeof(c)); r == 0 {
-			outs = append(outs, syscall.UTF16ToString(c.Pname[:]))
+			name := syscall.UTF16ToString(c.Pname[:])
+			if ownPort(name, portPath(pMidiOutMessage, i)) {
+				continue
+			}
+			outs = append(outs, name)
 		} else {
 			outs = append(outs, fmt.Sprintf("MIDI output %d", i))
 		}
+		outIDs = append(outIDs, i)
 	}
-	return uniqueNames(ins), uniqueNames(outs), nil
+	return uniqueNames(ins), inIDs, uniqueNames(outs), outIDs
 }
 
 // One callback for the whole program (callbacks made by NewCallback are never freed).
@@ -104,6 +156,7 @@ func midiInProc(h, msg, inst, p1, p2 uintptr) uintptr {
 
 type winSession struct {
 	hin, hout uintptr
+	virtual   *virtualPort // output, instead of hout
 	key       uintptr
 	q         chan uint32
 	done      chan struct{}
@@ -113,27 +166,39 @@ type winSession struct {
 var nextKey uintptr = 1
 
 func (winBackend) Open(in, out string, recv func([]byte)) (Session, error) {
-	ins, outs, _ := winBackend{}.Ports()
+	var virtual *virtualPort
+	if out == VirtualOut {
+		// First of all, so that the DAW finds the port even while the instrument is away.
+		virtual = getVirtualPort()
+		if err := virtual.Open(); err != nil {
+			return nil, err
+		}
+	}
+	ins, inIDs, outs, outIDs := winPorts()
 	ii, oi := indexOf(ins, in), indexOf(outs, out)
 	if ii < 0 {
 		return nil, fmt.Errorf("input port not found: %s", in)
 	}
-	if oi < 0 {
+	if oi < 0 && virtual == nil {
 		return nil, fmt.Errorf("output port not found: %s", out)
 	}
 	cbOnce.Do(func() { cbPtr = syscall.NewCallback(midiInProc) })
-	s := &winSession{q: make(chan uint32, 4096), done: make(chan struct{})}
+	s := &winSession{virtual: virtual, q: make(chan uint32, 4096), done: make(chan struct{})}
 
-	if r, _, _ := pMidiOutOpen.Call(uintptr(unsafe.Pointer(&s.hout)), uintptr(oi), 0, 0, 0); r != 0 {
-		return nil, fmt.Errorf("cannot open output %q (error %d) - is another program using it?", out, r)
+	if virtual == nil {
+		if r, _, _ := pMidiOutOpen.Call(uintptr(unsafe.Pointer(&s.hout)), outIDs[oi], 0, 0, 0); r != 0 {
+			return nil, fmt.Errorf("cannot open output %q (error %d) - is another program using it?", out, r)
+		}
 	}
 	cbMu.Lock()
 	s.key = nextKey
 	nextKey++
 	cbTargets[s.key] = s.q
 	cbMu.Unlock()
-	if r, _, _ := pMidiInOpen.Call(uintptr(unsafe.Pointer(&s.hin)), uintptr(ii), cbPtr, s.key, callbackFunction); r != 0 {
-		pMidiOutClose.Call(s.hout)
+	if r, _, _ := pMidiInOpen.Call(uintptr(unsafe.Pointer(&s.hin)), inIDs[ii], cbPtr, s.key, callbackFunction); r != 0 {
+		if virtual == nil {
+			pMidiOutClose.Call(s.hout)
+		}
 		cbMu.Lock()
 		delete(cbTargets, s.key)
 		cbMu.Unlock()
@@ -159,6 +224,10 @@ func (s *winSession) Send(b []byte) {
 	if len(b) == 0 {
 		return
 	}
+	if s.virtual != nil {
+		s.virtual.Send(b)
+		return
+	}
 	var m uint32
 	for i := 0; i < len(b) && i < 3; i++ {
 		m |= uint32(b[i]) << (8 * i)
@@ -175,7 +244,9 @@ func (s *winSession) Close() {
 		delete(cbTargets, s.key)
 		cbMu.Unlock()
 		close(s.done)
-		pMidiOutReset.Call(s.hout)
-		pMidiOutClose.Call(s.hout)
+		if s.virtual == nil { // our own port stays until the program ends
+			pMidiOutReset.Call(s.hout)
+			pMidiOutClose.Call(s.hout)
+		}
 	})
 }
