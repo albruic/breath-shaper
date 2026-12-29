@@ -189,6 +189,7 @@ Input min and Input max (🟢) are also used by *Velocity from breath*.
 - **MIDI channel**: sends everything on one channel. Useful when an app listens to your controller and to Breath Shaper at the same time and plays each note twice: set the app to this channel only.
 - **Do not pass on from the instrument**: blocks notes, program and bank changes, pitch bend, aftertouch or the CC numbers you list (for example `1, 64, 102-119`).
 - **Notes › except from… to…**: lets a range of notes through. Block all notes to send only the breath (for example to play the notes on a keyboard), or let your real range through to get rid of stray low notes.
+- **Examples from users**: an Artinoise Zefiro that sends only the breath, while the notes come from another instrument. Or a foot controller whose program changes also switched the sounds of the Cherry Audio plugins: one filter here replaces a filter in every patch of the live host (Cantabile).
 - The last note and the last other message received are shown there, so that you can see what your instrument sends.
 
 ### Monitor
@@ -241,7 +242,7 @@ Both scripts were tested by a user in Logic Pro 13 and REAPER 7 on an Apple sili
 - **No sound / nothing moves in the monitor**: check that the input is your controller and that it is started (green light). On Windows 10, close the DAW, start Breath Shaper first, then the DAW.
 - **"cannot open input"**: another program is using the controller (often the DAW). Disable it there, or close that program.
 - **Notes twice / flanging**: the DAW still receives your controller directly. Disable it in the DAW.
-- **The DAW does not list "Breath Shaper"** (Windows 11): start Breath Shaper first, then restart the DAW. If the page says that it cannot create its own port, the reason is written under the ports.
+- **The DAW does not list "Breath Shaper"** (Windows 11): check that the output is *Breath Shaper (virtual output)*. After an update from 2.1, it stays on loopMIDI until you change it. Then restart the DAW. Look among the MIDI inputs: Breath Shaper is not a plugin. If the page says that it cannot create its own port, the reason is written under the ports.
 - **Bluetooth: nothing found**: switch the instrument on and disconnect it from your phone and from any other app, then search again.
 - **An old version opens**: click **Quit** in its window first. Closing the window with the cross does not stop the program.
 - **The metronome of Reason follows the breath**: untick *Also send as CC7*.

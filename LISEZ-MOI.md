@@ -189,6 +189,7 @@ Entrée min et Entrée max (🟢) servent aussi à *Vélocité tirée du souffle
 - **Canal MIDI** : envoie tout sur un seul canal. Utile quand une appli écoute à la fois votre instrument et Breath Shaper et joue chaque note deux fois : réglez l'appli sur ce canal seulement.
 - **Ne pas transmettre, venant de l'instrument** : bloque les notes, les changements de programme et de banque, le pitch bend, l'aftertouch ou les numéros de CC que vous indiquez (par exemple `1, 64, 102-119`).
 - **Notes › sauf de… à…** : laisse passer une zone de notes. Bloquez toutes les notes pour n'envoyer que le souffle (par exemple pour jouer les notes sur un clavier), ou laissez passer votre vraie tessiture pour éliminer des notes graves parasites.
+- **Exemples d'utilisateurs** : un Zefiro d'Artinoise qui n'envoie que le souffle, pendant que les notes viennent d'un autre instrument. Ou un pédalier dont les changements de programme modifiaient aussi les sons des plugins Cherry Audio : un seul filtre ici remplace un filtre dans chaque patch du logiciel de scène (Cantabile).
 - La dernière note et le dernier autre message reçus s'affichent à cet endroit : vous voyez ainsi ce qu'envoie votre instrument.
 
 ### Contrôle
@@ -241,7 +242,7 @@ Les deux scripts ont été testés par un utilisateur dans Logic Pro 13 et REAPE
 - **Pas de son, rien ne bouge dans Contrôle** : vérifiez que l'entrée est bien votre instrument et que Breath Shaper est démarré (voyant vert). Sous Windows 10, fermez le DAW, lancez d'abord Breath Shaper, puis le DAW.
 - **« cannot open input »** : un autre programme utilise l'instrument (souvent le DAW). Désactivez-le dans ce programme, ou fermez-le.
 - **Notes doublées, effet de flanger** : le DAW reçoit encore l'instrument directement. Désactivez-le dans le DAW.
-- **Le DAW ne montre pas « Breath Shaper »** (Windows 11) : lancez d'abord Breath Shaper, puis redémarrez le DAW. Si la page indique que Breath Shaper ne peut pas créer son propre port, la raison est écrite sous les ports.
+- **Le DAW ne montre pas « Breath Shaper »** (Windows 11) : vérifiez que la sortie est *Breath Shaper (virtual output)*. Après une mise à jour depuis la 2.1, elle reste sur loopMIDI tant que vous ne la changez pas. Redémarrez ensuite le DAW. Cherchez parmi les entrées MIDI : Breath Shaper n'est pas un plugin. Si la page indique que Breath Shaper ne peut pas créer son propre port, la raison est écrite sous les ports.
 - **Bluetooth : rien trouvé** : allumez l'instrument, déconnectez-le de votre téléphone et de toute autre appli, puis relancez la recherche.
 - **Une ancienne version s'ouvre** : cliquez d'abord sur **Quitter** dans sa fenêtre. Fermer la fenêtre avec la croix n'arrête pas le programme.
 - **Le métronome de Reason suit le souffle** : décochez *Envoyer aussi en CC7*.
