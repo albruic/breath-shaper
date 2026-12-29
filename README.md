@@ -12,6 +12,8 @@ wind controller  →  Breath Shaper  →  virtual MIDI port  →  your DAW / vir
 
 Other languages: [Français](LISEZ-MOI.md) · [Español](LEEME.md)
 
+<img src="docs/breath-shaper-en.png" width="640" alt="The Breath Shaper window: MIDI ports, saved settings, pitch, breath, velocity, output filter and monitor">
+
 ## New in 2.2
 
 - **Windows 11 (25H2 or later): Breath Shaper creates its own MIDI port.** loopMIDI is no longer needed.
