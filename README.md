@@ -215,7 +215,7 @@ Menu names may differ slightly between versions.
 
 Most wind presets listen to CC2. In a synth with macros (Serum 2, Vital, Massive…), assign CC2 to the macro that opens the sound, often Macro 1 ("breath").
 
-Played with Breath Shaper so far: Serum 2, Nefesynth1, Airtek, Arturia Analog V, and in Reason: Friktion, Radical Piano, Algoritm, Polytone, Thor, Europa, Grain and Subtractor.
+Played with Breath Shaper so far: Serum 2, Nefesynth1, Airtek, Arturia Analog V, and in Reason: Objekt, Friktion, Radical Piano, Algoritm, Polytone, Thor, Europa, Grain and Subtractor.
 
 ## Inside your DAW (no app, no virtual port)
 

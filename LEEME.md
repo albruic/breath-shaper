@@ -215,7 +215,7 @@ Los nombres de los menús pueden variar un poco según la versión y el idioma.
 
 La mayoría de los presets para instrumentos de viento escuchan el CC2. En un sintetizador con macros (Serum 2, Vital, Massive…), asigna el CC2 a la macro que abre el sonido, a menudo la Macro 1 («breath»).
 
-Ya tocados con Breath Shaper: Serum 2, Nefesynth1, Airtek, Analog V de Arturia, y en Reason: Friktion, Radical Piano, Algoritm, Polytone, Thor, Europa, Grain y Subtractor.
+Ya tocados con Breath Shaper: Serum 2, Nefesynth1, Airtek, Analog V de Arturia, y en Reason: Objekt, Friktion, Radical Piano, Algoritm, Polytone, Thor, Europa, Grain y Subtractor.
 
 ## Dentro de tu DAW (sin aplicación ni puerto virtual)
 
