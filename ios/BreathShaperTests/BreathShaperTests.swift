@@ -144,7 +144,7 @@ final class HubTests: XCTestCase {
         wait("page shows the version") {
             let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first
             web = window?.rootViewController?.view.subviews.compactMap { $0 as? WKWebView }.first
-            return look("document.getElementById('ver').textContent") == "v2.2.0"
+            return look("document.getElementById('ver')?.textContent") == "v2.2.0"
         }
         XCTAssertEqual(look("document.getElementById('quit').hidden"), "1")
         XCTAssertEqual(look("document.documentElement.className"), "big")

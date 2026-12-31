@@ -4,8 +4,9 @@
 # usage: background.sh <simulator id> <path of BreathShaper.app> <folder for the pictures>
 set -e
 SIM=$1; APP=$2; OUT=$3; ID=io.github.albruic.breathshaper
-cd "$(dirname "$0")"; mkdir -p "$OUT"
-xcrun --sdk iphonesimulator swiftc -O -target "$(uname -m)-apple-ios15.0-simulator" -o "$OUT/probe" probe/main.swift
+HERE=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$OUT"
+xcrun --sdk iphonesimulator swiftc -O -target "$(uname -m)-apple-ios15.0-simulator" -o "$OUT/probe" "$HERE/probe/main.swift"
 xcrun simctl terminate "$SIM" $ID 2>/dev/null || true
 xcrun simctl install "$SIM" "$APP"
 DATA=$(xcrun simctl get_app_container "$SIM" $ID data)
