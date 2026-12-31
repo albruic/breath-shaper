@@ -1,5 +1,7 @@
 # Breath Shaper for iPhone and iPad - developer notes
 
+*[En español](LEEME.md)*
+
 Status: **first version, never tried on a real iPhone or iPad, nor with a real instrument.** It builds, and the tests below pass in the simulator. iOS 15 or later. No library, no network access. MIT licence, like the rest of the project: you may use all of it, or only the engine, in your own app, commercial or not, if you keep the licence notice.
 
 ```

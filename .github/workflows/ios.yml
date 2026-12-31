@@ -19,6 +19,11 @@ jobs:
         with:
           go-version: stable
           cache: false
+      - name: Start the simulator (takes minutes)
+        run: |
+          SIM=$(xcrun simctl list devices available | grep -m1 "iPad mini" | grep -oE "[0-9A-F-]{36}")
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM"
       - name: Same output as the Go version
         run: sh ios/test/run.sh
       - name: Build for a real iPad (not signed)
@@ -27,22 +32,25 @@ jobs:
           xcodebuild -version
           xcodebuild build -quiet -project BreathShaper.xcodeproj -scheme BreathShaper -configuration Release \
             -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-      - name: Tests in the simulator
+      - name: Build for the simulator
         working-directory: ios
         run: |
-          SIM=$(xcrun simctl list devices available | grep -m1 "iPad mini" | grep -oE "[0-9A-F-]{36}")
-          echo "SIM=$SIM" >> "$GITHUB_ENV"
-          xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b
-          xcodebuild test -project BreathShaper.xcodeproj -scheme BreathShaper -destination "id=$SIM" -derivedDataPath build
+          xcrun simctl bootstatus "$SIM" -b > /dev/null
+          xcodebuild build-for-testing -quiet -project BreathShaper.xcodeproj -scheme BreathShaper -destination "id=$SIM" -derivedDataPath build
       - name: Goes on playing behind another app
         run: sh ios/test/background.sh "$SIM" ios/build/Build/Products/Debug-iphonesimulator/BreathShaper.app "$RUNNER_TEMP/out"
+      - name: Tests in the simulator
+        if: success() || failure()
+        working-directory: ios
+        run: xcodebuild test-without-building -project BreathShaper.xcodeproj -scheme BreathShaper -destination "id=$SIM" -derivedDataPath build
       - name: TEMPORARY control without KeepAlive, and an iPhone
         if: always()
         continue-on-error: true
         working-directory: ios
         run: |
-          sed -i '' 's/^    private func play() {/    private func play() { return/' BreathShaper/KeepAlive.swift
+          sed -i '' 's/^    private func play() {/    private func play() { if on { return }/' BreathShaper/KeepAlive.swift
           xcodebuild build -quiet -project BreathShaper.xcodeproj -scheme BreathShaper -destination "id=$SIM" -derivedDataPath build
+          for P in $(ls "$RUNNER_TEMP"/out/Probe.app/Probe); do xcrun simctl spawn "$SIM" "$P" 2 || true; done
           sh test/background.sh "$SIM" build/Build/Products/Debug-iphonesimulator/BreathShaper.app "$RUNNER_TEMP/out/control" || echo "CONTROL FAILED AS EXPECTED"
           git checkout BreathShaper/KeepAlive.swift
           xcodebuild build -quiet -project BreathShaper.xcodeproj -scheme BreathShaper -destination "id=$SIM" -derivedDataPath build
