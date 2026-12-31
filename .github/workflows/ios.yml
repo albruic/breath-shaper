@@ -4,6 +4,9 @@ on:
     branches: [ios]
     paths: ["ios/**", "!**.md", "app/ui/**", "app/engine.go", "app/blemidi.go", ".github/workflows/ios.yml"]
   workflow_dispatch:
+concurrency:
+  group: ios
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -47,6 +50,12 @@ jobs:
           PHONE=$(xcrun simctl list devices available | grep -m1 "iPhone 1" | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$PHONE"; xcrun simctl bootstatus "$PHONE" -b > /dev/null
           PAGE_LANG=es sh test/background.sh "$PHONE" build/Build/Products/Debug-iphonesimulator/BreathShaper.app "$RUNNER_TEMP/out/phone"
+      - name: TEMPORARY pictures in the log
+        if: always()
+        working-directory: ${{ runner.temp }}/out
+        run: |
+          find . -name "*.png" | while read f; do sips -Z 1100 -s format jpeg -s formatOptions 60 "$f" --out x.jpg > /dev/null; echo "PICTURE $f $(base64 -i x.jpg | tr -d '\n')"; done
+          rm -f x.jpg
       - uses: actions/upload-artifact@v5
         if: always()
         with:
