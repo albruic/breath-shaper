@@ -11,7 +11,11 @@ jobs:
     runs-on: macos-26-intel # the arm64 ones (macos-26) are often all busy
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
       - name: Same output as the Go version
         run: sh ios/test/run.sh
       - name: Build for a real iPad (not signed)
@@ -29,7 +33,7 @@ jobs:
           xcodebuild test -project BreathShaper.xcodeproj -scheme BreathShaper -destination "id=$SIM" -derivedDataPath build
       - name: Goes on playing behind another app
         run: sh ios/test/background.sh "$SIM" ios/build/Build/Products/Debug-iphonesimulator/BreathShaper.app "$RUNNER_TEMP/out"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: ios-test
