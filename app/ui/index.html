@@ -99,7 +99,7 @@
     #curveCanvas { width: 122px; height: 122px; }
   }
   /* "big": touch screens of any size, and narrow windows. Larger controls, each slider on its own line */
-  .big body { font-size: 15px; -webkit-tap-highlight-color: transparent; }
+  .big body { font-size: 15px; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
   .big main { margin: 0 auto; }
   .big #cardMonitor { order: -1; } .big #cardPorts { order: -2; }
   .big select, .big input[type=number], .big button { font-size: 16px; padding: 8px 10px; }
@@ -240,6 +240,9 @@ const T = {
     help_linux: "Output: “Breath Shaper (virtual output)” creates a port that your DAW can use (it appears as “Breath Shaper Out”). In the DAW, disable your controller itself so that notes do not arrive twice.",
     help_mac: "Output: “Breath Shaper (virtual output)” creates a port that your DAW can use (it appears as “Breath Shaper Out”). In the DAW, disable your controller itself so that notes do not arrive twice.",
     help_android: "Output: “Breath Shaper (virtual output)” creates a MIDI instrument that other apps can hear. In your synth app, choose “Breath Shaper” as the MIDI input, not your controller itself, so that notes do not arrive twice. Breath Shaper keeps running while you play in the other app.",
+    help_ios: "Output: “Breath Shaper (virtual output)” creates a MIDI port that other apps can hear. In your synth app, choose “Breath Shaper” as the MIDI input, not your controller itself, so that notes do not arrive twice. Breath Shaper keeps running while you play in the other app.",
+    a_noinput_ios: "No MIDI instrument found. Plug it in, or search by Bluetooth. An iPad or iPhone with a Lightning port needs Apple’s Lightning to USB adapter.",
+    bt_denied_ios: "Breath Shaper is not allowed to use Bluetooth. You can allow it on Breath Shaper’s own page in the Settings app.",
     a_nomidi: "This phone does not support MIDI.", a_choose: "Choose an input and an output, then press Start.",
     a_noinput: "No MIDI instrument found. Plug it into the USB-C port, or search by Bluetooth.",
     a_waiting: "Waiting for {0}: plug it in or switch it on.", a_connecting: "Connecting to {0}…",
@@ -321,6 +324,9 @@ const T = {
     help_linux: "Sortie : « Breath Shaper (virtual output) » crée un port utilisable par votre DAW (il apparaît sous le nom « Breath Shaper Out »). Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
     help_mac: "Sortie : « Breath Shaper (virtual output) » crée un port utilisable par votre DAW (il apparaît sous le nom « Breath Shaper Out »). Dans le DAW, désactivez l’instrument lui-même pour que les notes n’arrivent pas deux fois.",
     help_android: "Sortie : « Breath Shaper (virtual output) » crée un instrument MIDI que les autres applis peuvent entendre. Dans votre appli de synthé, choisissez « Breath Shaper » comme entrée MIDI, et non votre instrument lui-même, pour que les notes n’arrivent pas deux fois. Breath Shaper continue de tourner pendant que vous jouez dans l’autre appli.",
+    help_ios: "Sortie : « Breath Shaper (virtual output) » crée un port MIDI que les autres applis peuvent entendre. Dans votre appli de synthé, choisissez « Breath Shaper » comme entrée MIDI, et non votre instrument lui-même, pour que les notes n’arrivent pas deux fois. Breath Shaper continue de tourner pendant que vous jouez dans l’autre appli.",
+    a_noinput_ios: "Aucun instrument MIDI trouvé. Branchez-le, ou cherchez-le en Bluetooth. Un iPad ou un iPhone à prise Lightning a besoin de l’adaptateur Lightning vers USB d’Apple.",
+    bt_denied_ios: "Breath Shaper n’a pas le droit d’utiliser le Bluetooth. Vous pouvez l’autoriser sur la page de Breath Shaper, dans l’app Réglages.",
     a_nomidi: "Ce téléphone ne prend pas en charge le MIDI.", a_choose: "Choisissez une entrée et une sortie, puis appuyez sur Démarrer.",
     a_noinput: "Aucun instrument MIDI trouvé. Branchez-le sur la prise USB-C, ou cherchez-le en Bluetooth.",
     a_waiting: "En attente de {0} : branchez-le ou allumez-le.", a_connecting: "Connexion à {0}…",
@@ -402,6 +408,9 @@ const T = {
     help_linux: "Salida: «Breath Shaper (virtual output)» crea un puerto que tu DAW puede usar (aparece como «Breath Shaper Out»). En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
     help_mac: "Salida: «Breath Shaper (virtual output)» crea un puerto que tu DAW puede usar (aparece como «Breath Shaper Out»). En el DAW, desactiva el propio instrumento para que las notas no lleguen dos veces.",
     help_android: "Salida: «Breath Shaper (virtual output)» crea un instrumento MIDI que las demás apps pueden oír. En tu app de sintetizador, elige «Breath Shaper» como entrada MIDI, y no tu instrumento, para que las notas no lleguen dos veces. Breath Shaper sigue en marcha mientras tocas en la otra app.",
+    help_ios: "Salida: «Breath Shaper (virtual output)» crea un puerto MIDI que las demás apps pueden oír. En tu app de sintetizador, elige «Breath Shaper» como entrada MIDI, y no tu instrumento, para que las notas no lleguen dos veces. Breath Shaper sigue funcionando mientras tocas en la otra app.",
+    a_noinput_ios: "No se ha encontrado ningún instrumento MIDI. Conéctalo, o búscalo por Bluetooth. Un iPad o un iPhone con puerto Lightning necesita el adaptador de Lightning a USB de Apple.",
+    bt_denied_ios: "Breath Shaper no tiene permiso para usar el Bluetooth. Puedes concederlo en la página de Breath Shaper, en la app Ajustes.",
     a_nomidi: "Este teléfono no admite MIDI.", a_choose: "Elige una entrada y una salida, y pulsa Iniciar.",
     a_noinput: "No se encontró ningún instrumento MIDI. Conéctalo al puerto USB-C o búscalo por Bluetooth.",
     a_waiting: "Esperando a {0}: conéctalo o enciéndelo.", a_connecting: "Conectando con {0}…",
@@ -487,20 +496,23 @@ const NEUTRAL = { in_min: 0, in_max: 127, curve: 1, out_min: 0, out_max: 127, sm
 
 let S = {}, OS = "", lang = "en", running = false, statusText = "";
 const $ = id => document.getElementById(id);
-const t = k => (T[lang] && T[lang][k]) || T.en[k] || k;
+const t = k => OS === "ios" && T.en[k + "_ios"] ? t(k + "_ios") : (T[lang] && T[lang][k]) || T.en[k] || k;
 
-// On Android the page runs inside the app and calls it directly instead of the local server.
-const native = window.BreathShaperAndroid || null;
+// On Android and iOS the page runs inside the app and calls it directly instead of the local server.
+const ios = window.webkit?.messageHandlers?.breathShaper;
+const native = window.BreathShaperAndroid ? async (path, body) => window.BreathShaperAndroid.call(path, body)
+  : ios ? (path, body) => ios.postMessage([path, body]) : null;
+if (ios) document.querySelector("meta[name=viewport]").content += ", maximum-scale=1"; // no zoom when a list opens
 const touch = !!native || matchMedia("(hover: none)").matches;
 const narrow = matchMedia("(max-width: 760px)");
 const setBig = () => document.documentElement.classList.toggle("big", touch || narrow.matches);
 setBig();
 narrow.addEventListener("change", setBig);
-let phone = {}; // Android, and Bluetooth on Windows: status_key, status_arg, bt (Android: clients)
+let phone = {}; // Android, iOS, and Bluetooth on Windows: status_key, status_arg, bt (Android: clients)
 
 async function api(path, body) {
   if (native) {
-    const a = JSON.parse(native.call(path, body === undefined ? "" : JSON.stringify(body)));
+    const a = JSON.parse(await native(path, body === undefined ? "" : JSON.stringify(body)));
     if (a.error) throw new Error(a.error);
     return a;
   }
@@ -598,7 +610,7 @@ const EXAMPLES = [ // mode, min, max, curve | breath curve, out min | USB: wait,
 const exampleList = EXAMPLES.flatMap(g => g.slice(1));
 function exampleValues([, mode, min, max, vc, curve, floor, wait, smooth, btWait, btMin, btSmooth, octave], bt) {
   return { in_min: 4, in_max: 127, curve, out_min: floor, out_max: 127, smoothing_ms: bt ? btSmooth : smooth,
-    breath_cc_out: 2, copy_cc11: false, copy_cc7: OS === "android", copy_aftertouch: false, // phone apps often ignore CC2; a DAW does not
+    breath_cc_out: 2, copy_cc11: false, copy_cc7: OS === "android" || OS === "ios", copy_aftertouch: false, // phone apps often ignore CC2; a DAW does not
     vel_mode: mode, vel_fixed: max, vel_min: bt ? btMin : min, vel_max: max, vel_curve: vc, attack_ms: bt ? btWait : wait, octave: octave || 0 };
 }
 let example = "", linkPort = null; // the example loaded last, if nothing else was chosen since
@@ -735,7 +747,7 @@ function bindRows(rows) {
 
 function renderPortHelp() {
   const own = phone && phone.virtual, why = own && phone.virtualDetail;
-  const text = [t({ windows: own === "ok" ? "help_windows_own" : "help_windows", linux: "help_linux", darwin: "help_mac", android: "help_android" }[OS] || "help_other")];
+  const text = [t({ windows: own === "ok" ? "help_windows_own" : "help_windows", linux: "help_linux", darwin: "help_mac", android: "help_android", ios: "help_ios" }[OS] || "help_other")];
   // Windows only: can the program create its own port?
   if (own === "ok" && why === "preview") text.push(t("port_preview"));
   if (own && own !== "ok") text.push(t("port_" + own).replace("{0}", () => why));
@@ -815,7 +827,7 @@ function renderPhone() {
   $("btRow").hidden = false;
   $("btSearch").disabled = phone.bt === "bt_scanning";
   $("btStatus").textContent = phone.bt && !(phone.bt === "bt_found" && (running || phone.status_key)) ? t(phone.bt) : "";
-  $("listeners").hidden = !native || !running || !virtual;
+  $("listeners").hidden = phone.clients === undefined || !running || !virtual;
   $("listeners").textContent = phone.clients ? say("a_listeners", phone.clients) : t("a_listeners0");
   if (running) return;
   const key = phone.status_key || (!native || $("inPort").options.length ? "" : "a_noinput");
@@ -835,7 +847,7 @@ function renderStatus() {
   if (native || phone.bluetooth) renderPhone();
 }
 
-// Called by the Android app when a port, the connection or the Bluetooth search has changed,
+// Called by the Android and iOS apps when a port, the connection or the Bluetooth search has changed,
 // and regularly on Windows. Keeps what the user is choosing.
 window.nativeStateChanged = async () => {
   const st = await api("/api/state");
@@ -899,12 +911,12 @@ function showMonitor(m) {
 function monitor() {
   if (native) {
     let last = "", next = 0;
+    const look = async () => {
+      const s = await native("/api/monitor", "");
+      if (s !== last) { last = s; showMonitor(JSON.parse(s)); }
+    };
     const tick = now => { // stops by itself while the app is in the background
-      if (now >= next) {
-        next = now + 33;
-        const s = native.call("/api/monitor", "");
-        if (s !== last) { last = s; showMonitor(JSON.parse(s)); }
-      }
+      if (now >= next) { next = now + 33; look().catch(() => {}); }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -953,6 +965,7 @@ async function init() {
   $("lang").value = lang;
   applyState(st);
   applyTexts();
+  $("quit").hidden = OS === "ios"; // iOS apps do not close themselves
   monitor();
   // Windows: follow the Bluetooth search, the connection and the ports.
   if (st.bluetooth && !native) setInterval(() => { if (!document.hidden) nativeStateChanged().catch(() => {}); }, 1500);

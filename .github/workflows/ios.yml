@@ -1,0 +1,36 @@
+name: iOS app
+on:
+  push:
+    branches: [ios]
+    paths: ["ios/**", "app/ui/**", "app/engine.go", "app/blemidi.go", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Same output as the Go version
+        run: sh ios/test/run.sh
+      - name: Build for a real iPad (not signed)
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          xcodebuild build -quiet -project BreathShaper.xcodeproj -scheme BreathShaper -configuration Release \
+            -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Tests in the simulator
+        working-directory: ios
+        run: |
+          SIM=$(xcrun simctl list devices available | grep -m1 "iPad mini" | grep -oE "[0-9A-F-]{36}")
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b
+          xcodebuild test -project BreathShaper.xcodeproj -scheme BreathShaper -destination "id=$SIM" -derivedDataPath build
+      - name: Goes on playing behind another app
+        run: sh ios/test/background.sh "$SIM" ios/build/Build/Products/Debug-iphonesimulator/BreathShaper.app "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-test
+          path: ${{ runner.temp }}/out
