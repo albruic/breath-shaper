@@ -105,6 +105,8 @@ Breath Shaper creates its own virtual MIDI port, so **nothing else needs to be i
 4. **Input**: your controller. **Output**: **Breath Shaper (virtual output)**. Click **Start**.
 5. In your DAW, use the MIDI input **Breath Shaper Out** and disable your controller itself (see *DAW setup* below). Logic Pro sees new MIDI inputs automatically.
 
+**Bluetooth instruments**: connect them first in **Audio MIDI Setup** (in *Applications › Utilities*). They then appear in the **Input** list like the others.
+
 `breath-shaper-macos` is the same program for Terminal: `./breath-shaper-macos` (Ctrl+C to stop).
 
 You can also do without the app: in **Logic Pro** use the Scripter script, in **REAPER** the JSFX script (see *Inside your DAW*).
@@ -209,6 +211,7 @@ Menu names may differ slightly between versions.
 - **Bitwig Studio**: *Settings › Controllers*. Add a *Generic MIDI Keyboard* whose input is the virtual port, and remove the one that uses your controller.
 - **Cubase / Nuendo**: *Studio › Studio Setup › MIDI Port Setup*. Untick *In 'All MIDI Inputs'* for your controller and keep it for the virtual port.
 - **FL Studio**: *Options › MIDI settings*. Enable the virtual port in the input list and disable your controller. If a sound ignores the breath, tick *Also send as CC7*: a user links it to the volume this way.
+- **GarageBand (Mac, 10.4 or later)**: *GarageBand › Settings › Audio/MIDI*. In *MIDI Controller*, choose **Breath Shaper Out**. This comes from Apple's guide and has not been tried with Breath Shaper yet: tell us if it works.
 - **Logic Pro (Mac)**: either use the Scripter script below (no port setup is needed), or the app: in *Logic Pro › Settings › MIDI › Inputs*, keep **Breath Shaper Out** on and turn your controller off.
 - **REAPER**: either use the JSFX script, or *Options › Preferences › MIDI Inputs*: enable the virtual port and disable your controller.
 - **Reason**: *Edit › Preferences › MIDI*. Point the keyboard or surface that used your controller to the virtual port, and untick your controller in *Easy MIDI Inputs*. Leave *Also send as CC7* off: in Reason it also changes the metronome volume.

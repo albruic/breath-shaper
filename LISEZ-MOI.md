@@ -105,6 +105,8 @@ Breath Shaper crée son propre port MIDI virtuel : **rien d'autre à installer**
 4. **Entrée** : votre instrument. **Sortie** : **Breath Shaper (virtual output)**. Cliquez sur **Démarrer**.
 5. Dans votre DAW, utilisez l'entrée MIDI **Breath Shaper Out** et désactivez l'instrument lui-même (voir *Réglage du DAW* ci-dessous). Logic Pro voit automatiquement les nouvelles entrées MIDI.
 
+**Instruments Bluetooth** : connectez-les d'abord dans **Configuration audio et MIDI** (dans *Applications › Utilitaires*). Ils apparaissent ensuite dans la liste **Entrée** comme les autres.
+
 `breath-shaper-macos` est le même programme pour le Terminal : `./breath-shaper-macos` (Ctrl+C pour l'arrêter).
 
 Vous pouvez aussi vous passer de l'application : dans **Logic Pro**, utilisez le script Scripter, dans **REAPER** le script JSFX (voir *Directement dans votre DAW*).
@@ -209,6 +211,7 @@ Les noms de menus peuvent varier un peu selon les versions et la langue.
 - **Bitwig Studio** : *Settings › Controllers*. Ajoutez un *Generic MIDI Keyboard* dont l'entrée est le port virtuel, et supprimez celui qui utilise votre instrument.
 - **Cubase / Nuendo** : *Studio › Studio Setup › MIDI Port Setup*. Décochez *In 'All MIDI Inputs'* pour votre instrument et laissez-le coché pour le port virtuel.
 - **FL Studio** : *Options › MIDI settings*. Activez le port virtuel dans la liste des entrées et désactivez votre instrument. Si un son ignore le souffle, cochez *Envoyer aussi en CC7* : un utilisateur le relie ainsi au volume.
+- **GarageBand (Mac, 10.4 ou plus récent)** : *GarageBand › Réglages › Audio/MIDI*. Dans *Contrôleur MIDI*, choisissez **Breath Shaper Out**. Cette indication vient du guide d'Apple et n'a pas encore été essayée avec Breath Shaper : dites-nous si cela fonctionne.
 - **Logic Pro (Mac)** : utilisez soit le script Scripter ci-dessous (aucun réglage de port n'est nécessaire), soit l'application : dans *Logic Pro › Réglages › MIDI › Entrées*, laissez **Breath Shaper Out** activé et désactivez votre instrument.
 - **REAPER** : utilisez le script JSFX, ou *Options › Preferences › MIDI Inputs* : activez le port virtuel et désactivez votre instrument.
 - **Reason** : *Édition › Préférences › MIDI*. Faites pointer le clavier ou la surface qui utilisait votre instrument vers le port virtuel, et décochez votre instrument dans les *Entrées MIDI simples*. Laissez *Envoyer aussi en CC7* décoché : dans Reason, il fait aussi varier le volume du métronome.

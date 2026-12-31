@@ -105,6 +105,8 @@ Breath Shaper crea su propio puerto MIDI virtual: **no hay que instalar nada má
 4. **Entrada**: tu instrumento. **Salida**: **Breath Shaper (virtual output)**. Haz clic en **Iniciar**.
 5. En tu DAW, usa la entrada MIDI **Breath Shaper Out** y desactiva el propio instrumento (ver *Ajuste del DAW* más abajo). Logic Pro detecta automáticamente las nuevas entradas MIDI.
 
+**Instrumentos Bluetooth**: conéctalos primero en **Configuración de Audio MIDI** (en *Aplicaciones › Utilidades*). Después aparecen en la lista **Entrada** como los demás.
+
 `breath-shaper-macos` es el mismo programa para Terminal: `./breath-shaper-macos` (Ctrl+C para detenerlo).
 
 También puedes prescindir de la aplicación: en **Logic Pro** usa el script de Scripter y en **REAPER** el script JSFX (ver *Dentro de tu DAW*).
@@ -209,6 +211,7 @@ Los nombres de los menús pueden variar un poco según la versión y el idioma.
 - **Bitwig Studio**: *Settings › Controllers*. Añade un *Generic MIDI Keyboard* cuya entrada sea el puerto virtual y elimina el que usa tu instrumento.
 - **Cubase / Nuendo**: *Studio › Studio Setup › MIDI Port Setup*. Desmarca *In 'All MIDI Inputs'* para tu instrumento y déjalo marcado para el puerto virtual.
 - **FL Studio**: *Options › MIDI settings*. Activa el puerto virtual en la lista de entradas y desactiva tu instrumento. Si un sonido ignora el soplo, marca *Enviar también como CC7*: un usuario lo conecta así al volumen.
+- **GarageBand (Mac, 10.4 o posterior)**: *GarageBand › Ajustes › Audio/MIDI*. En *Controlador MIDI*, elige **Breath Shaper Out**. Esta indicación viene de la guía de Apple y todavía no se ha probado con Breath Shaper: cuéntanos si funciona.
 - **Logic Pro (Mac)**: usa el script de Scripter de abajo (no hace falta ajustar puertos) o la aplicación: en *Logic Pro › Ajustes › MIDI › Entradas*, deja activada **Breath Shaper Out** y desactiva tu instrumento.
 - **REAPER**: usa el script JSFX, o *Options › Preferences › MIDI Inputs*: activa el puerto virtual y desactiva tu instrumento.
 - **Reason**: *Edit › Preferences › MIDI*. Haz que el teclado o la superficie que usaba tu instrumento apunte al puerto virtual, y desmarca tu instrumento en *Easy MIDI Inputs*. Deja *Enviar también como CC7* desactivado: en Reason también cambia el volumen del metrónomo.
