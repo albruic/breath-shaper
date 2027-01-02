@@ -8,7 +8,7 @@
 
 1. Clonar el repositorio completo, rama `ios` (la app usa la misma página que las demás versiones, `app/ui/index.html`).
 2. Abrir `ios/BreathShaper.xcodeproj` con Xcode 16 o posterior, elegir vuestro equipo en *Signing & Capabilities* y ejecutar.
-3. En la app: conectar la Travel Clarinet por USB, o buscarla por Bluetooth, y pulsar **Iniciar**.
+3. En la app: conectar el Travel Clarinet por USB, o buscarlo por Bluetooth, y pulsar **Iniciar**.
 4. En la app de sintetizador: elegir **Breath Shaper** como entrada MIDI, y no el instrumento.
 
 ## Qué comprobar primero
