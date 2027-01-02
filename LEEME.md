@@ -2,7 +2,7 @@
 
 Ajuste del soplo y de la velocidad **para todos los controladores de viento MIDI**.
 
-Creado con y para la Travel Clarinet de Odisei. Funciona con cualquier controlador que envíe el soplo en un CC MIDI.
+Creado con y para el Travel Clarinet de Odisei. Funciona con cualquier controlador que envíe el soplo en un CC MIDI.
 
 ```
 controlador de viento  →  Breath Shaper  →  puerto MIDI virtual  →  tu DAW / instrumentos virtuales
@@ -83,7 +83,7 @@ Windows no muestra los instrumentos MIDI Bluetooth a la mayoría de los programa
 2. Haz clic en **Buscar un instrumento Bluetooth**. Tras unos segundos aparece en la lista **Entrada**, con «(Bluetooth)» después de su nombre.
 3. Haz clic en **Iniciar** y espera la luz verde.
 
-El instrumento se queda en la lista para la próxima vez. Si se apaga o se aleja demasiado, Breath Shaper termina las notas que suenan y se vuelve a conectar cuando regresa. El Bluetooth añade un pequeño retraso: para grabar, el cable USB es más seguro. Probado con la Travel Clarinet en Windows 11.
+El instrumento se queda en la lista para la próxima vez. Si se apaga o se aleja demasiado, Breath Shaper termina las notas que suenan y se vuelve a conectar cuando regresa. El Bluetooth añade un pequeño retraso: para grabar, el cable USB es más seguro. Probado con el Travel Clarinet en Windows 11.
 
 ### Linux
 
